@@ -24,7 +24,6 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
-gtk = "0.18"
 
 # HTTP：rustls 不依赖系统 OpenSSL
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "stream", "rustls-tls"] }
@@ -62,3 +61,7 @@ getrandom = "0.2"
 
 # 时间（UTC ISO8601）
 chrono = { version = "0.4", features = ["serde"] }
+
+# GTK 系统保存对话框仅 Linux 使用
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
