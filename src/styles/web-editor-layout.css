@@ -1,0 +1,422 @@
+/* 笔记右栏：按 Leonote Web 端 workspace 的编辑器布局实现 */
+
+.pane-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--c-prose-bg, var(--bg-surface));
+}
+
+.pane-editor .editor-welcome {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+.pane-editor .editor-welcome[hidden] { display: none; }
+.pane-editor .welcome-inner { max-width: 380px; color: var(--text-muted); }
+.pane-editor .welcome-inner svg { display: block; margin: 0 auto 14px; color: var(--text-faint); }
+.pane-editor .welcome-inner h2 { margin: 0 0 8px; font-size: 19px; color: var(--text); }
+.pane-editor .welcome-inner p { margin: 0; font-size: 13.5px; line-height: 1.7; }
+
+.editor-pane-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.editor-pane-body[hidden] { display: none; }
+
+/* 顶栏：返回 / 标题 / 标签 / 保存状态 / 类型 / 工具 / 操作 */
+.pane-editor .editor-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px 6px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.pane-editor .pane-back { display: none; }
+.pane-editor .editor-title-host {
+  flex: 0 1 240px;
+  min-width: 80px;
+  display: flex;
+  align-items: center;
+}
+.pane-editor .editor-tag-host {
+  flex: 0 1 300px;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.pane-editor .editor-head-spacer { flex: 1 1 auto; min-width: 4px; }
+.pane-editor .editor-save-host,
+.pane-editor .editor-action-host,
+.pane-editor .editor-toolbar-host {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.pane-editor .editor-action-host { gap: 2px; }
+.pane-editor .editor-tools-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+/* 右栏被拖窄时：第一行标题+标签，第二行其余控件 */
+.pane-editor.is-narrow .editor-head {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+}
+.pane-editor.is-narrow .editor-head-spacer,
+.pane-editor.is-narrow .editor-tools-sep { display: none; }
+.pane-editor.is-narrow .editor-title-host { flex: 1 1 80px; min-width: 60px; }
+.pane-editor.is-narrow .editor-tag-host { flex: 0 1 90px; min-width: 60px; display: flex; }
+.pane-editor.is-narrow .note-meta-row { flex-wrap: nowrap; min-width: 0; }
+.pane-editor.is-narrow .editor-head::after { content: ''; flex-basis: 100%; height: 0; order: 1; }
+.pane-editor.is-narrow .editor-save-host { display: none; }
+.pane-editor.is-narrow .editor-type-host { order: 3; }
+.pane-editor.is-narrow .editor-toolbar-host { order: 4; min-width: 0; }
+.pane-editor.is-narrow .editor-action-host { order: 5; margin-left: auto; }
+.pane-editor.is-very-narrow .editor-type-button { padding: 5px 7px; }
+.pane-editor.is-very-narrow .editor-head .icon-button { width: 24px; height: 24px; }
+
+.pane-editor .note-title-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  outline: none;
+}
+.pane-editor .note-title-input:hover,
+.pane-editor .note-title-input:focus { background: var(--bg-subtle); }
+.pane-editor .note-title-input::placeholder { color: var(--text-faint); }
+
+.pane-editor .note-meta-row {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+
+.pane-editor .save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.pane-editor .save-status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-success);
+}
+.pane-editor .save-status.is-saving .dot { background: var(--c-warning); }
+.pane-editor .save-status.is-error .dot,
+.pane-editor .save-status.is-conflict .dot { background: var(--c-danger); }
+.pane-editor .save-status.is-offline .dot { background: var(--text-faint); }
+
+.pane-editor .editor-type-host {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+.pane-editor .editor-type-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.pane-editor .editor-type-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+}
+.pane-editor .editor-type-button:hover { color: var(--text); }
+.pane-editor .editor-type-button.is-active {
+  background: var(--bg-surface);
+  color: var(--c-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.pane-editor .editor-head .icon-button {
+  width: 28px;
+  height: 28px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+.pane-editor .editor-head .icon-button:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+/* Web 端 .le-seg-group / .le-seg：颜色复用现有 app token */
+.pane-editor .editor-toolbar-host .markdown-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+}
+.pane-editor .editor-toolbar-host .markdown-toolbar button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pane-editor .editor-toolbar-host .markdown-toolbar button:hover {
+  color: var(--text);
+}
+.pane-editor .editor-toolbar-host .markdown-toolbar button.is-active,
+.pane-editor .editor-toolbar-host .markdown-toolbar button[aria-pressed='true'] {
+  background: var(--bg-surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+
+/* 正文区铺满剩余高度 */
+.pane-editor .editor-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pane-editor .editor-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.pane-editor .note-editor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane-editor .attachment-list {
+  width: auto;
+  margin: 8px 10px 0;
+}
+.pane-editor .editor-rich-host {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.pane-editor .editor-rich-host .tox-tinymce {
+  width: 100%;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 0;
+}
+.pane-editor .editor-rich-host .tox .tox-editor-header {
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+.pane-editor .editor-rich-host .tox .tox-toolbar,
+.pane-editor .editor-rich-host .tox .tox-toolbar__primary,
+.pane-editor .editor-rich-host .tox .tox-toolbar-overlord {
+  background-image: none !important;
+}
+.pane-editor .editor-rich-host .tox .tox-toolbar__primary {
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  background-color: var(--bg-surface);
+}
+/* Web 端 wrap 模式：工具组自身允许折行，容器保持 TinyMCE 默认约束 */
+.pane-editor .editor-rich-host .tox .tox-toolbar-overlord { padding: 2px 0; }
+.pane-editor .editor-rich-host .tox .tox-toolbar__group,
+.pane-editor .editor-rich-host .tox .tox-toolbar--scrolling .tox-toolbar__group {
+  flex-wrap: wrap;
+  padding: 0 var(--le-tb-gap, 1px);
+  margin: 0;
+}
+.pane-editor .editor-rich-host .tox:not([dir=rtl]) .tox-toolbar__group:not(:last-of-type) {
+  border-right: 1px solid var(--border);
+  margin-right: var(--le-tb-gap, 1px);
+  padding-right: var(--le-tb-gap, 1px);
+}
+.pane-editor .editor-rich-host .tox .tox-tbtn {
+  margin: 0 var(--le-tb-gap, 1px);
+  width: calc(var(--le-tb-icon, 12px) + var(--le-tb-pad, 4px) * 2);
+  height: calc(var(--le-tb-icon, 12px) + 12px);
+}
+.pane-editor .editor-rich-host .tox .tox-tbtn svg {
+  width: var(--le-tb-icon, 12px);
+  height: var(--le-tb-icon, 12px);
+}
+.pane-editor .editor-rich-host .tox .tox-tbtn--select {
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 0 var(--le-tb-gap, 1px);
+}
+.pane-editor .editor-rich-host .tox .tox-tbtn__select-label {
+  margin: 0 1px;
+  font-size: clamp(11px, calc(var(--le-tb-icon, 12px) * .62 + 4px), 14px);
+  max-width: clamp(40px, calc(var(--le-tb-icon, 12px) * 2.2 + 14px), 62px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pane-editor .editor-rich-host .tox .tox-tbtn__select-chevron { padding: 0 1px 0 0; }
+.pane-editor .editor-rich-host .tox .tox-tbtn .tox-tbtn__select-chevron svg,
+.pane-editor .editor-rich-host .tox .tox-split-button .tox-split-button__chevron svg {
+  width: clamp(7px, calc(var(--le-tb-icon, 12px) * .5 + 2px), 10px);
+  height: clamp(7px, calc(var(--le-tb-icon, 12px) * .5 + 2px), 10px);
+  fill: var(--text-faint);
+}
+.pane-editor .editor-rich-host .tox .tox-split-button {
+  margin: 0 var(--le-tb-gap, 1px);
+}
+.pane-editor .editor-rich-host .tox .tox-split-button .tox-split-button__chevron {
+  width: auto;
+  min-width: 0;
+  padding: 0 3px;
+}
+.pane-editor .editor-rich-host .tox .tox-split-button .tox-tbtn { margin: 0; }
+.pane-editor .editor-rich-host .markdown-editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.pane-editor .editor-rich-host .markdown-upload-bar {
+  margin: 0 0 6px;
+}
+.pane-editor .editor-rich-host .markdown-split {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 目录按钮浮在正文右上角，与 Web 端 .le-toc 一致 */
+.pane-editor .editor-toc-host {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 20;
+}
+.pane-editor .note-editor[data-editor-type='html'] .editor-toc-host { top: var(--toc-top, 64px); }
+.pane-editor .editor-toc-host .icon-button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-subtle);
+  box-shadow: var(--shadow-xs);
+}
+.pane-editor .editor-toc-host .icon-button:hover,
+.pane-editor .editor-toc-host .icon-button.is-active {
+  color: var(--c-primary);
+  border-color: var(--c-primary-border, var(--c-primary));
+  background: var(--c-primary-weak, var(--bg-subtle));
+}
+
+/* 目录浮层：与 Web 端 .le-toc-panel 的尺寸、间距和层级一致 */
+.le-toc-panel {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  z-index: 20;
+  width: 260px;
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 10px);
+  background: var(--bg-surface);
+  box-shadow: 0 12px 32px rgb(28 31 25 / 16%), 0 4px 8px rgb(28 31 25 / 8%);
+  animation: le-toc-in .16s ease;
+}
+.le-toc-list {
+  padding: 6px;
+  overflow-y: auto;
+}
+.le-toc-empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--text-faint);
+  font-size: 13px;
+  text-align: center;
+}
+.le-toc-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.le-toc-item:hover {
+  background: var(--c-primary-weak, var(--bg-subtle));
+  color: var(--c-primary, var(--text));
+}
+@keyframes le-toc-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 860px) {
+  .pane-editor .pane-back { display: inline-flex; }
+  .pane-editor .editor-title-host { flex-basis: 180px; }
+  .pane-editor .editor-tag-host { flex-basis: 160px; }
+}

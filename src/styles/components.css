@@ -1,0 +1,432 @@
+/* 通用组件样式：遗留控件外观 / toast / modal / dropdown */
+
+/* ---- 遗留控件外观 ----
+ * 弹窗、下拉、后台表格等旧组件未挂 .button/.input 类，
+ * 这里保留基础控件外观，后续迁移到语义类名后删除 */
+button {
+  border: 1px solid var(--control-border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-fast), border-color var(--motion-fast);
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  /* 与 .button 一致的 flex 布局：图标与文字同行居中 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+input,
+textarea,
+select {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 18%, transparent);
+}
+
+/* ---- Toast ---- */
+.toast-region {
+  position: fixed;
+  z-index: 200;
+  right: 20px;
+  bottom: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 380px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+  cursor: pointer;
+}
+
+.toast-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast svg {
+  color: var(--info);
+}
+
+.toast.toast-success svg {
+  color: var(--success);
+}
+
+.toast.toast-error svg {
+  color: var(--danger);
+}
+
+/* ---- Modal ---- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+}
+
+.modal-overlay.is-open {
+  animation: modal-mask-in 180ms ease forwards;
+}
+
+.modal-overlay.is-open .modal {
+  animation: modal-panel-in 200ms cubic-bezier(.16, 1, .3, 1) both;
+}
+
+@keyframes modal-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-panel-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.modal {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-pop);
+}
+
+.modal-sm { width: min(420px, 100%); }
+.modal-lg { width: min(720px, 100%); }
+.modal-share { width: min(600px, 100%); }
+.modal-history { width: min(880px, 100%); }
+.modal-conflict { width: min(840px, 100%); }
+.modal-admin { width: min(440px, 100%); }
+
+.modal-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+}
+
+.modal-share .modal-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h2,
+.modal-title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.modal-title svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.modal-close {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.modal-body {
+  flex: none;
+  padding: 4px 20px 20px;
+}
+
+.modal-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+
+/* 弹窗底部按钮行 */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* 位于弹窗正文内的按钮行：用负 margin 贴合正文内边距，视觉等同独立底栏 */
+.modal-body .modal-actions {
+  margin: 16px -20px -20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+
+/* 历史版本列表项是自渲染多行卡片，不能被统一按钮高度压扁 */
+.modal button:not(.modal-close):not(.history-item) {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.modal button.button-small,
+.modal button.icon-button.small {
+  height: 30px;
+  padding: 0 10px;
+}
+
+.modal input:not([type='checkbox']):not([type='radio']),
+.modal textarea,
+.modal select {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.modal .field {
+  gap: 6px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.modal input.has-error {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.confirm-content {
+  display: grid;
+  gap: 14px;
+}
+
+.text-sm {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.modal .label {
+  display: block;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modal-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.modal-warning svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.modal-danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.confirm-ack {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+button.danger-outline {
+  background: var(--bg-surface);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+button.danger-outline:hover {
+  background: var(--danger-soft);
+}
+
+button.danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+html[data-theme='dark'] button.danger-solid {
+  color: #2a1210;
+}
+
+button.danger-solid:hover {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay {
+    opacity: 1;
+  }
+  .modal-overlay.is-open,
+  .modal-overlay.is-open .modal {
+    animation: none;
+  }
+}
+
+/* ---- Dropdown ---- */
+.dropdown-menu {
+  position: fixed;
+  z-index: 9500;
+  min-width: 210px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 6px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: var(--shadow-md);
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+  font-size: 14px;
+}
+
+.dropdown-item:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.dropdown-item.danger {
+  color: var(--danger);
+}
+
+.dropdown-item[disabled] {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.dropdown-item-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.dropdown-item.has-submenu {
+  cursor: default;
+}
+
+.dropdown-submenu-arrow {
+  flex: none;
+  opacity: .6;
+}
+
+.dropdown-divider {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--border);
+}
+
+/* 级联子菜单脱离父菜单定位在文档流之外 */
+.dropdown-submenu {
+  z-index: 9501;
+}
+
+/* 右键菜单根容器：仅用于挂载与事件归属，不参与布局 */
+.dropdown-context-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9500;
+}
+
+.dropdown-context-root > .dropdown-menu {
+  pointer-events: auto;
+}

@@ -1,0 +1,260 @@
+/* 编辑器增强：完整工具、类型切换、Markdown 三态、目录与上传状态 */
+
+[hidden] { display: none !important; }
+
+.editor-bar {
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  min-height: 50px;
+  padding: 6px 14px;
+}
+
+.editor-bar .save-status {
+  margin-right: auto;
+}
+
+.editor-type-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.editor-type-button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.editor-type-button.is-active {
+  background: var(--bg-surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.editor-upload {
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.editor-upload:hover {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+.editor-rich-host {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 初始化占位 textarea 跟随主题，避免深色下加载编辑器时先闪白色 */
+.editor-rich-host {
+  background: var(--bg-surface);
+}
+
+.editor-rich-host > textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 26px 56px 60px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+.editor-rich-host .tox-tinymce {
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-rich-host .tox .tox-toolbar__primary,
+.editor-rich-host .tox .tox-toolbar-overlord {
+  background: var(--bg-surface);
+}
+
+.editor-rich-host .tox svg {
+  max-width: var(--rich-icon-size, 12px);
+  max-height: var(--rich-icon-size, 12px);
+}
+
+.markdown-toolbar {
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 5px 7px;
+  background: var(--bg-surface);
+}
+
+.markdown-toolbar button {
+  min-height: 29px;
+  padding: 3px 10px;
+  border-radius: 5px;
+}
+
+.markdown-toolbar button.is-active {
+  background: var(--c-primary-weak);
+  color: var(--c-primary);
+}
+
+.markdown-upload-bar {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-app);
+}
+
+.markdown-upload-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.markdown-upload-row:last-child { border-bottom: 0; }
+.markdown-upload-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.markdown-upload-status { color: var(--text-muted); }
+.markdown-upload-status.is-error { color: var(--c-danger); }
+.markdown-upload-row button { min-height: 25px; padding: 2px 8px; font-size: 11px; }
+
+.markdown-split {
+  grid-template-columns: minmax(0, var(--markdown-split, 50%)) 5px minmax(0, 1fr);
+}
+
+.markdown-split.is-edit,
+.markdown-split.is-preview {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.markdown-divider {
+  background: var(--border);
+  cursor: col-resize;
+  transition: background .15s;
+}
+
+.markdown-divider:hover,
+.markdown-divider:focus-visible {
+  background: var(--c-primary);
+  outline: none;
+}
+
+.markdown-input,
+.markdown-preview {
+  min-height: 0;
+  overflow: auto;
+}
+
+.note-info-grid {
+  display: grid;
+  grid-template-columns: 110px minmax(0,1fr);
+  gap: 12px 18px;
+  min-width: 360px;
+}
+
+.note-info-label { color: var(--text-muted); }
+.note-info-value { overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .editor-bar .save-status { flex-basis: 100%; }
+  .note-title-input { font-size: 21px; }
+  .note-info-grid { min-width: 0; grid-template-columns: 90px minmax(0,1fr); }
+}
+
+/* ---- TinyMCE 外壳暗色适配（与 Web 端一致：逐层覆写白底皮肤） ----
+   皮肤样式由 TinyMCE 动态注入到 head 末尾，加载顺序晚于本项目样式，
+   故对工具条容器使用 !important 强制覆盖，否则皮肤白底会胜出。 */
+[data-theme="dark"] .tox.tox-tinymce,
+[data-theme="dark"] .tox .tox-editor-container,
+[data-theme="dark"] .tox .tox-editor-header,
+[data-theme="dark"] .tox .tox-toolbar,
+[data-theme="dark"] .tox .tox-toolbar__primary,
+[data-theme="dark"] .tox .tox-toolbar__overflow,
+[data-theme="dark"] .tox .tox-toolbar-overlord,
+[data-theme="dark"] .tox .tox-view-wrap,
+[data-theme="dark"] .tox .tox-view-wrap__slot-container,
+[data-theme="dark"] .tox .tox-edit-area::before,
+[data-theme="dark"] .tox .tox-statusbar,
+[data-theme="dark"] .tox .tox-dialog-wrap .tox-dialog,
+[data-theme="dark"] .tox .tox-menu,
+[data-theme="dark"] .tox .tox-pop__dialog,
+[data-theme="dark"] .tox .tox-anchorbar {
+  background: var(--bg-surface) !important;
+  border-color: var(--border);
+}
+
+/* 工具条浅色投影在暗色下突兀，去掉 */
+[data-theme="dark"] .tox .tox-editor-header {
+  box-shadow: none !important;
+}
+
+[data-theme="dark"] .tox .tox-dialog__body-content,
+[data-theme="dark"] .tox .tox-collection__item,
+[data-theme="dark"] .tox .tox-label,
+[data-theme="dark"] .tox .tox-toolbar__group,
+[data-theme="dark"] .tox .tox-insert-table-picker {
+  color: var(--text-primary);
+}
+[data-theme="dark"] .tox .tox-collection__item--active { background: var(--accent-soft); }
+
+/* 工具按钮：皮肤默认白底，改为透明底，hover 时才显示底色 */
+[data-theme="dark"] .tox .tox-tbtn {
+  background: transparent !important;
+  color: var(--text-secondary);
+}
+[data-theme="dark"] .tox .tox-tbtn svg { fill: var(--text-secondary); }
+[data-theme="dark"] .tox .tox-tbtn:hover,
+[data-theme="dark"] .tox .tox-tbtn:focus {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+[data-theme="dark"] .tox .tox-tbtn:hover svg,
+[data-theme="dark"] .tox .tox-tbtn--enabled svg { fill: var(--text-primary); }
+[data-theme="dark"] .tox .tox-tbtn--enabled,
+[data-theme="dark"] .tox .tox-tbtn--enabled:hover { background: var(--accent-soft); }
+[data-theme="dark"] .tox .tox-tbtn--bespoke,
+[data-theme="dark"] .tox .tox-tbtn--bespoke:focus { background: var(--bg-surface); }
+
+[data-theme="dark"] .tox .tox-edit-area__iframe { background: var(--bg-surface) !important; }
+/* iframe 文档由 srcdoc 一次性创建，content_style 是文档建好后才注入的，
+   注入前 iframe 内 body 无背景声明、浏览器画布默认白色 → 首帧白闪。
+   color-scheme 由宿主元素传给嵌入文档，直接决定 iframe 画布底色，
+   早于任何样式注入生效，深色下首帧即为深色画布。 */
+[data-theme="dark"] .tox .tox-edit-area__iframe { color-scheme: dark; }
+[data-theme="light"] .tox .tox-edit-area__iframe { color-scheme: light; }
+/* 编辑区外框在 iframe 尚未绘制时也会露出白底，一并覆盖 */
+[data-theme="dark"] .tox .tox-edit-area,
+[data-theme="dark"] .tox .tox-edit-area iframe {
+  background: var(--bg-surface) !important;
+}
+[data-theme="dark"] .tox .tox-textfield,
+[data-theme="dark"] .tox .tox-listboxfield .tox-listbox--select,
+[data-theme="dark"] .tox .tox-selectfield select,
+[data-theme="dark"] .tox textarea {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+[data-theme="dark"] .tox .tox-dialog__bottom { border-top-color: var(--border); }
+
+/* 下拉选择按钮（标题/字号/字体）文字色 */
+[data-theme="dark"] .tox .tox-tbtn__select-label { color: var(--text-primary); }
+[data-theme="dark"] .tox .tox-split-button:hover { box-shadow: 0 0 0 1px var(--border) inset; }
+[data-theme="dark"] .tox .tox-menu,
+[data-theme="dark"] .tox .tox-collection__item { color: var(--text-primary); }

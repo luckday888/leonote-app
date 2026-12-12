@@ -1,0 +1,29 @@
+/* 应用内保存对话框：替代阻塞事件循环的原生保存框 */
+.save-dialog {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.save-dialog .form-label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.save-dialog-suggestions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.save-dialog-chip {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.save-dialog-chip:hover {
+  color: var(--accent);
+}

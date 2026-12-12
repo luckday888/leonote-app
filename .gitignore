@@ -1,0 +1,53 @@
+.DS_Store
+
+# Node
+node_modules/
+# 仅忽略根目录的构建产物；public/vendor 下自带 dist 目录的第三方资源需入库
+/dist/
+
+# Rust
+target/
+src-tauri/target/
+
+# Tauri 构建自动生成的 schema（不入库）
+src-tauri/gen/
+
+# 本地 cargo 源配置（环境相关，不入库）
+src-tauri/.cargo/config.toml
+
+# Tauri 正式应用图标随项目入库
+
+# 本地 Rust 工具链（项目内安装，不入库）
+.toolchain/
+
+# 临时产物
+tmp/
+
+# 打包/安装产物（构建产物，勿入库）
+*.AppImage
+*.deb
+*.dmg
+*.msi
+*.exe
+*.rpm
+*.blockmap
+*.latest.yml
+src-tauri/target/release/bundle/
+
+# 编辑器/系统临时文件
+*.swp
+*.swo
+*~
+Thumbs.db
+*.log
+
+# 本地环境
+.env
+.env.*
+.claude/
+.codebuddy/
+
+# 非构建必需目录：打包辅助脚本与设计资产，构建时不参与
+deploy/
+design-system/
+docs/

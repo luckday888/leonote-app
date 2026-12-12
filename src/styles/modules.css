@@ -1,0 +1,914 @@
+/* Todo、导入和匿名分享模块 */
+
+/* 导图左栏多选高亮：保持原有跨页行为，不随 Todo 样式改动 */
+.mindmaps-folder-row.is-multi-selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Todo：只保留两栏容器，导航/列表/事项细节完全由 prototype.css 对齐原型 */
+.todo-page {
+  height: 100%;
+  display: flex;
+  background: var(--bg-app);
+}
+
+.todo-page .app-shell {
+  flex: 1;
+  min-height: 0;
+}
+
+.todo-sidebar {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.todo-content {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.todo-list-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+
+.todo-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding-right: 14px;
+}
+
+.todo-list-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.todo-load-more {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 38px;
+  margin-top: 22px;
+}
+
+.todo-load-hint {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.todo-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.todo-pagination .button {
+  min-width: 70px;
+}
+
+.todo-pagination .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.todo-page-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.todo-page-input {
+  width: 50px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.todo-page-input:focus {
+  border-color: var(--focus-ring);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.todo-page-input::-webkit-inner-spin-button,
+.todo-page-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.todo-page-input[type=number] {
+  -moz-appearance: textfield;
+}
+
+.todo-page-total {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 回收站分页：每页条数下拉不能继承 .select 的 100% 宽度 */
+.trash-pager .select {
+  width: auto;
+  min-width: 72px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.todo-item-actions {
+  gap: 2px;
+}
+
+.todo-item-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 10px;
+}
+
+.todo-item-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.todo-item-selection-bar[hidden] {
+  display: none;
+}
+
+.todo-page .selection-bar .button-small,
+.todo-item-selection-bar .button-small {
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.todo-view-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-subtle);
+}
+
+.todo-view-toggle .icon-button.active {
+  background: var(--bg-surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-xs);
+}
+
+.item-select-checkbox {
+  flex: 0 0 auto;
+  margin-right: 8px;
+  accent-color: var(--accent);
+}
+
+.todo-item.is-multi-selected {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.todo-loading,
+.todo-empty {
+  padding: var(--space-5);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.todo-form,
+.todo-form-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.todo-form-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.todo-form-field,
+.todo-form-label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.todo-form-error {
+  color: var(--danger);
+}
+
+.todo-note-input {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* ---- 完整日期时间选择器 ---- */
+.date-time-picker {
+  position: relative;
+  display: grid;
+}
+
+.date-time-picker-control {
+  position: relative;
+  display: block;
+}
+
+.date-time-picker-control .date-time-picker-input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 34px !important;
+  cursor: pointer;
+}
+
+.date-time-picker-trigger {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+}
+
+.date-time-picker-overlay,
+.date-time-picker-overlay * {
+  box-sizing: border-box;
+}
+
+.date-time-picker-overlay {
+  position: fixed;
+  /* 需高于模态框遮罩（z-index 9000），否则浮层会被遮住。 */
+  z-index: 9100;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.date-time-picker-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.date-time-picker-nav .icon-button {
+  width: 28px;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.date-time-picker-month {
+  flex: 1;
+  text-align: center;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.date-time-picker-weekdays,
+.date-time-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.date-time-picker-weekday {
+  padding: 4px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.date-time-picker-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.date-time-picker-cell:hover:not(.is-empty) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.date-time-picker-cell.is-empty {
+  pointer-events: none;
+}
+
+.date-time-picker-cell.is-today {
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.date-time-picker-cell.is-selected {
+  background: var(--accent);
+  color: var(--on-primary);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.date-time-picker-cell.is-today.is-selected::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--on-primary);
+}
+
+.date-time-picker-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.date-time-picker-time-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.date-time-picker-overlay .date-time-picker-hour,
+.date-time-picker-overlay .date-time-picker-minute {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 8px;
+  box-sizing: border-box;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-time-picker-time-sep {
+  color: var(--text-muted);
+}
+
+.date-time-picker-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.date-time-picker-actions-left,
+.date-time-picker-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 导入 */
+.import-view {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--bg-app);
+}
+
+.import-view .app-shell {
+  height: 100%;
+}
+
+/* 三步流程指示器 */
+.stepper {
+  display: flex;
+  align-items: flex-start;
+  max-width: 680px;
+  margin: 0 auto 36px;
+}
+
+.step {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 20px);
+  right: calc(-50% + 20px);
+  top: 14px;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.step-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-app);
+  font: 12px var(--font-mono);
+}
+
+.step.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.step.active .step-number {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-primary);
+}
+
+.step.done .step-number {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--on-primary);
+}
+
+.import-form,
+.import-report {
+  max-width: 900px;
+  margin: var(--space-5) auto;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.import-form label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.import-report:empty {
+  display: none;
+}
+
+.import-selection {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.file-row:last-child {
+  border-bottom: 0;
+}
+
+.file-row > svg {
+  color: var(--text-muted);
+}
+
+.file-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-row-main strong {
+  display: block;
+  font-size: 13px;
+}
+
+.file-row-main small {
+  color: var(--text-muted);
+}
+
+.import-result-hero {
+  padding: 26px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+  text-align: center;
+}
+
+.import-result-hero > svg {
+  margin: 0 auto 12px;
+  color: var(--success);
+}
+
+.import-result-hero h3 {
+  margin: 0 0 8px;
+  color: var(--success);
+  font-size: 20px;
+}
+
+.import-result-hero p {
+  color: var(--text-secondary);
+}
+
+.import-failed-image-list,
+.import-skipped-list,
+.imported-note-list {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 共享给我 */
+.shared-view {
+  min-height: 100%;
+  background: var(--bg-app);
+}
+
+.shared-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.shared-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: background var(--motion-fast), border-color var(--motion-fast);
+}
+
+.shared-card:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.shared-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.shared-card-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.shared-card-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.shared-card-foot {
+  grid-column: 2 / -1;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.shared-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-10) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.shared-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.shared-empty p {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* 匿名分享 */
+.share-view,
+.share-view-gate {
+  min-height: 100%;
+  background: var(--bg-app);
+}
+
+.share-view-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 60px;
+  padding: 0 max(24px, calc((100vw - 1180px) / 2));
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.share-readonly-badge {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.share-back-button {
+  flex: 0 0 auto;
+  padding-inline: 10px;
+  color: var(--text-secondary);
+}
+
+.share-view-gate-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.share-print-button {
+  margin-left: auto;
+}
+
+.share-view-gate {
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+}
+
+.share-view-gate-card {
+  width: min(100%, 430px);
+  padding: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.share-password-form {
+  display: grid;
+  gap: var(--space-3);
+  text-align: left;
+}
+
+.share-view-article,
+.share-content-article {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding: 58px 32px 100px;
+}
+
+.share-content-title {
+  margin-bottom: var(--space-2);
+}
+
+.share-notebook-layout {
+  height: calc(100vh - 60px);
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.share-notebook-tree {
+  overflow-y: auto;
+  padding: var(--space-4);
+  border-right: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.share-notebook-reading {
+  overflow-y: auto;
+}
+
+.share-tree-notes {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-4);
+  list-style: none;
+}
+
+.share-tree-note {
+  width: 100%;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.share-tree-note.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 导图与 Todo 分享页 */
+.share-mindmap-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 60px);
+}
+
+.share-mindmap-title {
+  flex: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 15px;
+}
+
+/* 画布宿主需要确定高度，否则 simple-mind-map 的 SVG 无处绘制 */
+.share-mindmap-host {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.share-mindmap-canvas {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.share-todo-page {
+  min-height: 100%;
+}
+
+.share-todo-item {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.share-todo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: 12px;
+}
+
+.share-todo-note {
+  margin-top: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.share-note-content {
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.share-note-content h2 {
+  margin: 36px 0 14px;
+  font-size: 24px;
+}
+
+.share-note-content h3 {
+  margin: 28px 0 12px;
+  font-size: 19px;
+}
+
+.share-note-content p {
+  margin-bottom: 18px;
+}
+
+.share-note-content ul {
+  margin-bottom: 20px;
+  padding-left: 24px;
+}
+
+.share-note-content blockquote {
+  margin: 24px 0;
+  padding: 16px 20px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-secondary);
+}
+
+.share-note-content img {
+  max-width: 100%;
+}
+
+.share-note-content pre {
+  overflow-x: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font: 13px/1.7 var(--font-mono);
+}
+
+.share-note-content table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.share-note-content th,
+.share-note-content td {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .share-notebook-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .todo-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .share-notebook-tree {
+    max-height: 260px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media print {
+  .share-view-topbar,
+  .share-notebook-tree {
+    display: none;
+  }
+
+  .share-notebook-layout {
+    display: block;
+    height: auto;
+  }
+
+  .share-content-article {
+    max-width: none;
+    padding: 0;
+  }
+}

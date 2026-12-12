@@ -1,0 +1,131 @@
+# Leonote 桌面客户端 —— GitHub Actions 自动打包
+#
+# 构建与产物分发完全免费，不使用任何 GitHub 付费额度：
+# 1) 本仓库为公仓(Public)，Actions 分钟数免费、不限量。
+# 2) 产物通过 GitHub Release 附件分发（公仓免费、长期可下载），
+#    不依赖付费的 artifacts 存储 / LFS / 包存储服务。
+#
+# 触发方式：
+#   - 推送 v* 标签（如 v0.1.0）时自动打包并发布 Release
+#   - 也可以手动 workflow_dispatch 触发（手动触发不上传 Release 附件）
+
+name: build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 打 tag 时上传 Release 附件
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (deb + AppImage)
+            os: ubuntu-22.04
+            bundles: appimage,deb
+            artifact: leonote-linux-packages
+          - name: Windows (NSIS)
+            os: windows-latest
+            bundles: nsis
+            artifact: leonote-windows-packages
+          - name: macOS (dmg)
+            os: macos-latest
+            bundles: dmg
+            artifact: leonote-macos-packages
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # ---------- 平台依赖 ----------
+      - name: 安装 Linux 系统依赖（WebKitGTK / GTK / 钥匙串 / 打包工具）
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl dpkg-dev file git \
+            libayatana-appindicator3-dev libdbus-1-dev libglib2.0-dev \
+            libgtk-3-dev libjavascriptcoregtk-4.1-dev librsvg2-dev \
+            libsecret-1-dev libsoup-3.0-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libxdo-dev patchelf pkg-config xz-utils \
+            desktop-file-utils
+
+      # ---------- 通用工具链 ----------
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust 编译缓存
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: 安装 npm 依赖
+        run: npm ci
+
+      - name: 构建前端静态资源（TinyMCE 等 vendor）
+        run: npm run build
+
+      # ---------- 打包 ----------
+      - name: Tauri 打包
+        run: npm run tauri -- build --bundles ${{ matrix.bundles }}
+
+      # ---------- 收集产物 ----------
+      - name: 生成校验和（Linux/macOS）
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd src-tauri/target/release/bundle
+          sha256sum */*.* 2>/dev/null || sha256sum * 2>/dev/null > SHA256SUMS
+
+      - name: 生成校验和（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "src-tauri/target/release/bundle"
+          Get-ChildItem -Path $dir -Recurse -File |
+            Where-Object { $_.Name -match '\.(exe|msi|dmg|app|deb|AppImage)$' } |
+            ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash + "  " + $_.Name } |
+            Out-File -FilePath "$dir/SHA256SUMS.txt" -Encoding ascii
+
+      - name: 上传构建产物（供下载/调试）
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            src-tauri/target/release/bundle/**/*.exe
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/SHA256SUMS
+            src-tauri/target/release/bundle/SHA256SUMS.txt
+
+      # ---------- 发布 ----------
+      - name: 发布到 GitHub Release（打 tag 时）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            src-tauri/target/release/bundle/**/*.exe
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/SHA256SUMS
+            src-tauri/target/release/bundle/SHA256SUMS.txt
+          generate_release_notes: true

@@ -1,0 +1,64 @@
+[package]
+name = "leonote"
+version = "0.1.0"
+description = "Leonote 自托管云笔记桌面客户端"
+authors = ["Leonote"]
+license = "GPL-3.0-only"
+edition = "2021"
+
+# 库 crate 供集成测试引用；二进制入口在 src/main.rs
+[lib]
+name = "leonote_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-log = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
+gtk = "0.18"
+
+# HTTP：rustls 不依赖系统 OpenSSL
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "stream", "rustls-tls"] }
+
+# 序列化
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+log = "0.4"
+
+# 本地数据库：bundled 自带 SQLite，启用 FTS5
+rusqlite = { version = "0.32", features = ["bundled", "chrono"] }
+
+# 密钥存储：令牌不落明文
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+
+# HTTP 头解析（Content-Disposition 文件名）
+headers = "0.4"
+
+# 异步运行时
+tokio = { version = "1", features = ["full"] }
+
+# 流式下载（响应体分块读取）
+futures-util = "0.3"
+
+# 校验邮箱格式（注册/登录预校验）
+regex = "1"
+
+# 生成临时 ULID（与服务端 26 位 ULID 同构）
+ulid = "1"
+
+# 随机数 CSPRNG
+rand = "0.8"
+getrandom = "0.2"
+
+# 时间（UTC ISO8601）
+chrono = { version = "0.4", features = ["serde"] }

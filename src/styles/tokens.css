@@ -1,0 +1,148 @@
+/* 设计 token：墨黑 + 暖纸白 + 琥珀，亮/暗双主题
+ * 取值来源：docs/设计文档/客户端重设计原型/assets/tokens.css
+ * 颜色、间距、圆角、阴影的唯一来源，所有组件只引用语义变量 */
+
+:root {
+  color-scheme: light;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --bg-app: #f5f5f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efefe9;
+  --bg-hover: #e9eae3;
+  --bg-elevated: #ffffff;
+  --text-primary: #1f211e;
+  --text-secondary: #555b52;
+  --text-muted: #62685f;
+  --text-faint: #6d7369;
+  --border: #dddfd7;
+  --border-strong: #c4c8bd;
+  --control-border: #858d7e;
+
+  --primary: #242622;
+  --primary-hover: #383c35;
+  --on-primary: #ffffff;
+  --accent: #855807;
+  --accent-strong: #6d4500;
+  --accent-soft: #f8eed8;
+  --accent-border: #dec589;
+  --success: #2d684b;
+  --success-soft: #e9f3ec;
+  --warning: #855807;
+  --warning-soft: #f8eed8;
+  --danger: #ad2b22;
+  --danger-hover: #8f211a;
+  --danger-soft: #fbeae7;
+  --info: #365f7e;
+  --info-soft: #eaf1f6;
+
+  --rail-bg: #20221f;
+  --rail-hover: #2d302b;
+  --rail-active: #35382f;
+  --rail-text: #cbd0c5;
+  --rail-muted: #a2a99b;
+  --rail-border: #3a3e36;
+
+  --focus-ring: #91620d;
+  --selection: #f4e7c7;
+  --mark: #f5df9f;
+  --scrim: rgb(20 22 18 / 52%);
+  --shadow-sm: 0 1px 2px rgb(28 31 25 / 6%);
+  --shadow-md: 0 8px 24px rgb(28 31 25 / 12%);
+  --shadow-lg: 0 24px 64px rgb(20 22 18 / 20%);
+  --shadow-pop: 0 12px 32px rgb(28 31 25 / 16%);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius: 10px;
+
+  --rail-w: 72px;
+  --nav-w: 224px;
+  --list-w: 312px;
+  --topbar-h: 60px;
+  --tree-w: var(--nav-w);
+  --control-h: 36px;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* 旧变量名别名：既有样式文件仍引用旧名，统一指向新语义 token */
+:root {
+  --c-primary: var(--primary);
+  --c-primary-hover: var(--primary-hover);
+  --c-primary-active: var(--primary-hover);
+  --c-on-primary: var(--on-primary);
+  --c-primary-weak: var(--accent-soft);
+  --c-primary-border: var(--accent-border);
+  --c-success: var(--success);
+  --c-success-weak: var(--success-soft);
+  --c-warning: var(--warning);
+  --c-warning-weak: var(--warning-soft);
+  --c-danger: var(--danger);
+  --c-danger-weak: var(--danger-soft);
+  --text: var(--text-primary);
+  --text-subtle: var(--text-secondary);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #171916;
+  --bg-surface: #20231f;
+  --bg-subtle: #292c27;
+  --bg-hover: #31352e;
+  --bg-elevated: #262924;
+  --text-primary: #f0f1eb;
+  --text-secondary: #c5cabe;
+  --text-muted: #a6ad9f;
+  --text-faint: #929a8b;
+  --border: #3b4038;
+  --border-strong: #555d50;
+  --control-border: #7c8674;
+
+  --primary: #e7eae2;
+  --primary-hover: #ffffff;
+  --on-primary: #1b1d19;
+  --accent: #e3b85f;
+  --accent-strong: #f0cc81;
+  --accent-soft: #3c321f;
+  --accent-border: #6d592e;
+  --success: #8bcda5;
+  --success-soft: #24382b;
+  --warning: #e3b85f;
+  --warning-soft: #3c321f;
+  --danger: #f1a198;
+  --danger-hover: #ffc0b9;
+  --danger-soft: #442825;
+  --info: #9ac2df;
+  --info-soft: #263642;
+
+  --rail-bg: #111310;
+  --rail-hover: #252921;
+  --rail-active: #30352a;
+  --rail-text: #cbd0c5;
+  --rail-muted: #a2a99b;
+  --rail-border: #30352c;
+
+  --focus-ring: #e3b85f;
+  --selection: #45391f;
+  --mark: #66501d;
+  --scrim: rgb(0 0 0 / 66%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 24px 64px rgb(0 0 0 / 44%);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 50%);
+}
