@@ -76,6 +76,7 @@ impl ApiClient {
     /// 构造 API 客户端；base_url 应为已去除末尾斜杠的服务器地址（如 https://notes.example.com）
     pub fn new(base_url: String, tokens: Arc<TokenSlot>) -> Self {
         let inner = Client::builder()
+            .user_agent(crate::api::USER_AGENT)
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))
             .build()
@@ -559,6 +560,9 @@ fn parse_retry_after(resp: &Response) -> Option<u64> {
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok())
 }
+
+/// 客户端 User-Agent：请求特征需与常规浏览器客户端一致，避免被前置网关按空 UA 拒绝
+pub const USER_AGENT: &str = concat!("Leonote/", env!("CARGO_PKG_VERSION"));
 
 /// 服务器基地址缓存键（存于 meta 表）
 pub const SERVER_URL_META_KEY: &str = "server_base_url";

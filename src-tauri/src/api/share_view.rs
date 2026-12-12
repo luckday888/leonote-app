@@ -130,6 +130,7 @@ impl ShareViewClient {
             return Err(ClientError::Auth("服务器地址无效".to_string()));
         }
         let inner = Client::builder()
+            .user_agent(crate::api::USER_AGENT)
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))
             // 分享令牌只发送到配置的服务器，不跟随重定向把路径令牌带到其他来源。
