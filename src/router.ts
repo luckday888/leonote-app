@@ -299,10 +299,55 @@ export function initRouter(session: SessionInfo): void {
   render();
 }
 
-/** 更新会话状态（登录/登出后调用） */
-export function setSession(session: SessionInfo): void {
-  currentSession = session;
+/** 会话内容是否等价：用于判断"这次会话更新是否真的改变了状态" */
+function sameSession(a: SessionInfo, b: SessionInfo): boolean {
+  if (a.logged_in !== b.logged_in) return false;
+  if (a.server_url !== b.server_url) return false;
+  if (!a.user || !b.user) return a.user === b.user;
+  return a.user.pid === b.user.pid
+    && a.user.username === b.user.username
+    && a.user.email === b.user.email
+    && a.user.is_admin === b.user.is_admin;
+}
+
+// 数据驱动的重建风暴保护：同一路径在短时间内被反复重建，说明存在
+// 「视图回传数据 → setSession → 重建视图 → 再次加载 → 再回传」的反馈环。
+// 命中时停止继续重建并保留当前画面，避免界面在空白与重建之间无限空转。
+const SESSION_RENDER_WINDOW_MS = 1000;
+const SESSION_RENDER_LIMIT = 3;
+let sessionRenderPath = '';
+let sessionRenderAt = 0;
+let sessionRenderCount = 0;
+
+/** 由会话变更触发的渲染（与用户主动导航区分开） */
+function renderBySession(): void {
+  const { path } = parseHash();
+  const now = Date.now();
+  if (path === sessionRenderPath && now - sessionRenderAt < SESSION_RENDER_WINDOW_MS) {
+    sessionRenderCount += 1;
+  } else {
+    sessionRenderCount = 1;
+  }
+  sessionRenderPath = path;
+  sessionRenderAt = now;
+  if (sessionRenderCount > SESSION_RENDER_LIMIT) {
+    console.error('[router] 检测到同一路径连续重建，已停止重建以避免界面空转：', path);
+    return;
+  }
   render();
+}
+
+/**
+ * 更新会话状态（登录/登出后调用）。
+ * 会话内容没有变化时不重建视图：账号页等视图会在资料加载完成后把资料回传会话，
+ * 若此时无条件重建，会形成「回传 → 重建 → 再次加载 → 再回传」的无限循环，
+ * 页面永远停在加载前的空白状态。需要强制重建时传 force。
+ */
+export function setSession(session: SessionInfo, options?: { force?: boolean }): void {
+  const changed = !sameSession(currentSession, session);
+  currentSession = session;
+  if (!changed && !options?.force) return;
+  renderBySession();
 }
 
 /** 页面导航；重复进入当前路径时也主动重渲染 */

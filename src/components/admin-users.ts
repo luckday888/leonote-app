@@ -271,7 +271,8 @@ export function renderAdminUsers(root: HTMLElement, options: AdminUsersOptions):
         (patch.is_admin !== undefined || patch.is_active !== undefined)
       ) {
         const fresh = await appInit();
-        setSession(fresh);
+        // 强制重建：此处原本就要求刷新会话并重渲染管理后台，与"会话是否变化"无关
+        setSession(fresh, { force: true });
         if (!fresh.logged_in || !fresh.user?.is_admin) {
           navigate('/');
         }
