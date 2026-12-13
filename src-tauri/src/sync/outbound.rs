@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 use ulid::Ulid;
 
+use crate::api::tags::same_tag_name;
 use crate::api::ApiClient;
 use crate::error::ClientError;
 
@@ -372,7 +373,7 @@ async fn execute_rest(client: &ApiClient, op: &OutboundOp) -> Result<Value, Sync
         O::NoteRestore => Ok(client
             .post(&format!("/trash/note/{}/restore", pid()?), payload)
             .await?),
-        O::TagCreate => Ok(client.post("/tags", payload).await?),
+        O::TagCreate => create_tag(client, payload).await,
         O::TagRename => Ok(client
             .put(&api::object_path("/tags", pid()?)?, payload)
             .await?),
@@ -468,6 +469,38 @@ async fn execute_rest(client: &ApiClient, op: &OutboundOp) -> Result<Value, Sync
             op.op_type
         ))),
     }
+}
+
+/// 创建标签：服务端同名返回 409「标签已存在」。
+///
+/// 这不是错误，而是可收敛的正常结果：本地可能还不知道服务端已有同名标签（另一端刚建），
+/// 此时认领服务端那个标签，让本地临时标签按正常创建流程换绑过去。
+async fn create_tag(client: &ApiClient, payload: &Value) -> Result<Value, SyncError> {
+    let name = payload
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    match client.post("/tags", payload).await {
+        Ok(response) => Ok(response),
+        Err(error) => {
+            if !is_tag_name_conflict(&error) {
+                return Err(error.into());
+            }
+            let conflict = error;
+            let tags = api::all_tags(client).await?;
+            let existing = tags
+                .iter()
+                .find(|tag| same_tag_name(&tag.name, &name))
+                .ok_or_else(|| SyncError::Client(conflict))?;
+            Ok(serde_json::json!({ "pid": existing.pid }))
+        }
+    }
+}
+
+/// 服务端是否以同名冲突拒绝了请求。
+fn is_tag_name_conflict(error: &ClientError) -> bool {
+    matches!(error, ClientError::Server { code, .. } if code == "CONFLICT")
 }
 
 /// 上传 pending 文件；本地路径只来自 Rust 已落库的 outbound payload。
@@ -609,6 +642,31 @@ mod tests {
         assert!(pid.starts_with("t_"));
         assert_eq!(pid.len(), 28);
         assert!(Ulid::from_string(&pid[2..]).is_ok());
+    }
+
+    /// 护栏：标签同名冲突只认 CONFLICT。
+    ///
+    /// 一旦把 CONFLICT_VERSION 也当成同名冲突吞掉，笔记的版本冲突会被误判成
+    /// 「服务端已有同名标签」，冲突现场被静默丢弃，笔记内容就此对不上。
+    #[test]
+    fn tag_name_conflict_only_matches_conflict_code() {
+        let name_conflict = ClientError::Server {
+            code: "CONFLICT".to_string(),
+            message: "标签已存在".to_string(),
+            fields: None,
+            request_id: None,
+        };
+        let version_conflict = ClientError::Server {
+            code: "CONFLICT_VERSION".to_string(),
+            message: "内容已被其他设备修改".to_string(),
+            fields: None,
+            request_id: None,
+        };
+        assert!(is_tag_name_conflict(&name_conflict));
+        assert!(!is_tag_name_conflict(&version_conflict));
+        // 版本冲突必须继续走原有的版本冲突分支，不能被同名冲突分支截胡
+        assert!(!is_version_conflict(&SyncError::Client(name_conflict)));
+        assert!(is_version_conflict(&SyncError::Client(version_conflict)));
     }
 
     #[test]

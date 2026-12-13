@@ -141,7 +141,8 @@ export class TagPicker {
     void (async () => {
       try {
         const created = await this.options.onCreate(name);
-        this.tags.push(created);
+        // 后端命中同名标签时会直接返回现有标签，不能再塞一遍造成重复项
+        if (!this.tags.some((tag) => tag.pid === created.pid)) this.tags.push(created);
         this.selected.add(created.pid);
         if (this.search) this.search.value = '';
         this.renderChips();

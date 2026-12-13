@@ -648,9 +648,11 @@ export function renderWorkspace(
       openTagNameDialog('', (name) => {
         void (async () => {
           try {
-            await tagCreate(name);
+            const created = await tagCreate(name);
+            // 命中同名标签时后端返回的是现有标签，如实提示而不是谎称新建
+            const existed = tags.some((tag) => tag.pid === created.pid);
             await loadTags();
-            toast('标签已创建', 'success');
+            toast(existed ? '标签已存在，已选用现有标签' : '标签已创建', existed ? 'info' : 'success');
           } catch (err) {
             showError(err);
           }
@@ -1104,7 +1106,8 @@ export function renderWorkspace(
         selectedTagPids: note.tag_pids,
         onCreateTag: async (name) => {
           const created = await tagCreate(name);
-          tags.push(created);
+          // 后端命中同名标签时会直接返回现有标签，不能再塞一遍造成重复项
+          if (!tags.some((tag) => tag.pid === created.pid)) tags.push(created);
           return created;
         },
         onSetTags: canManage ? async (pids) => {

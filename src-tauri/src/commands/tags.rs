@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
-use crate::api::tags::{DeleteTagResult, Tag};
+use crate::api::tags::{same_tag_name, DeleteTagResult, Tag};
 use crate::db::{self, TagRecord};
 use crate::error::{ClientError, SerializableError};
 use crate::state::AppState;
@@ -70,12 +70,17 @@ pub async fn tag_create(
     req: CreateTagRequest,
 ) -> Result<Tag, SerializableError> {
     let name = validate_name(&req.name)?.to_string();
-    let pid = new_temp_pid();
     let tag = state
         .sync
         .store()
         .with_connection(|conn| {
             db::with_transaction(conn, |tx| {
+                // 同名标签已存在：直接复用现有关联，不再建本地临时标签。
+                // 否则本地会多出一条同名标签，同步时服务端按同名返回 409 报冲突。
+                if let Some(existing) = find_same_name_tag(tx, &name)? {
+                    return Ok(tag_view(existing));
+                }
+                let pid = new_temp_pid();
                 let tag = TagRecord {
                     pid: pid.clone(),
                     name,
@@ -100,6 +105,16 @@ pub async fn tag_create(
         .map_err(|error| error.to_serializable())?;
     super::sync::wake_sync(&app);
     Ok(tag)
+}
+
+/// 按服务端口径查同名标签（去首尾空格 + 不区分大小写）。
+fn find_same_name_tag(
+    conn: &rusqlite::Connection,
+    name: &str,
+) -> Result<Option<TagRecord>, ClientError> {
+    Ok(db::tags_list(conn)?
+        .into_iter()
+        .find(|tag| same_tag_name(&tag.name, name)))
 }
 
 #[tauri::command]
