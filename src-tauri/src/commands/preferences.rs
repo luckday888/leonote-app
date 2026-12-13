@@ -5,7 +5,7 @@ use tauri::{AppHandle, State};
 
 use crate::api::preferences::{
     drop_unsupported_last_notebook, filter_server_preference_keys, preferences_from_cache,
-    preferences_write_cache, valid_richtext_toolbar_item, Preferences, SERVER_PREFERENCE_KEYS,
+    preferences_write_cache, valid_richtext_toolbar_item, Preferences,
 };
 use crate::db::{self, NewOutboundOp};
 use crate::error::{ClientError, SerializableError};
@@ -209,6 +209,8 @@ fn validation(message: &str) -> SerializableError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // 服务端偏好白名单只在护栏断言里用到；放在测试模块内，避免正式构建报未使用导入
+    use crate::api::preferences::SERVER_PREFERENCE_KEYS;
 
     fn request_with_default_notebook() -> SavePreferencesRequest {
         SavePreferencesRequest {
