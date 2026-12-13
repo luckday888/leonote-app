@@ -4,13 +4,12 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
-use tauri_plugin_opener::OpenerExt;
 
 use crate::error::SerializableError;
 use crate::state::AppState;
+use crate::update::{InstallResult, UpdateInfo};
 
 const DEFAULT_SHORTCUT: &str = "CommandOrControl+Shift+L";
-const RELEASES_URL: &str = "https://github.com/luckday888/leonote-app/releases";
 
 #[derive(Debug, Serialize)]
 pub struct DesktopSettings {
@@ -291,11 +290,21 @@ pub fn desktop_set_global_shortcut(
     desktop_get_settings(app, state)
 }
 
+/// 检查更新：查询发布源并返回版本信息。
+/// 只在应用内展示结果，不打开任何网页。
 #[tauri::command]
-pub fn desktop_check_updates(app: AppHandle) -> Result<(), SerializableError> {
-    app.opener()
-        .open_url(RELEASES_URL, None::<&str>)
-        .map_err(|error| SerializableError::new("INTERNAL", error.to_string()))
+pub async fn desktop_check_updates() -> Result<UpdateInfo, SerializableError> {
+    crate::update::check(env!("CARGO_PKG_VERSION"))
+        .await
+        .map_err(|error| SerializableError::new(error.code(), error.message()))
+}
+
+/// 安装更新：下载安装包并替换本机程序文件，完成后重启应用。
+#[tauri::command]
+pub async fn desktop_install_update(app: AppHandle) -> Result<InstallResult, SerializableError> {
+    crate::update::install(&app)
+        .await
+        .map_err(|error| SerializableError::new(error.code(), error.message()))
 }
 
 #[tauri::command]

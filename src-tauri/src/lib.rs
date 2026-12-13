@@ -13,6 +13,7 @@ pub mod files;
 pub mod shell;
 pub mod state;
 pub mod sync;
+pub mod update;
 
 /// 应用启动入口：初始化各模块、注册命令、启动窗口与托盘
 pub fn run() {
@@ -85,6 +86,7 @@ pub fn run() {
             commands::desktop::desktop_set_global_shortcut,
             commands::desktop::desktop_set_global_shortcut_enabled,
             commands::desktop::desktop_check_updates,
+            commands::desktop::desktop_install_update,
             commands::desktop::desktop_save_location,
             #[cfg(target_os = "linux")]
             commands::desktop::desktop_save_file,
