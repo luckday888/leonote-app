@@ -9,6 +9,7 @@ use chrono::{Duration, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 
+use crate::api::preferences::preferences_write_remote;
 use crate::db::{self, *};
 use crate::error::ClientError;
 
@@ -557,13 +558,7 @@ impl BootstrapStore for LocalStore {
                         matches!(op.op_type.as_str(), "preference_save" | "preferences_save")
                     })
                 {
-                    preferences_upsert(
-                        tx,
-                        &PreferencesRecord {
-                            payload: page.preferences.to_string(),
-                            updated_at: now(),
-                        },
-                    )?;
+                    preferences_write_remote(tx, &page.preferences, &now())?;
                 }
                 Ok(())
             })
@@ -617,13 +612,7 @@ impl InboundStore for LocalStore {
                             sync_meta_advance_pull_seq(tx, apply.event.seq, &now())?;
                             return Ok(outcome);
                         }
-                        preferences_upsert(
-                            tx,
-                            &PreferencesRecord {
-                                payload: value.to_string(),
-                                updated_at: now(),
-                            },
-                        )?;
+                        preferences_write_remote(tx, &value, &now())?;
                     }
                     InboundSnapshot::Mindmap(snapshot) => {
                         if mindmap_get(tx, &snapshot.pid)?.map(|row| row.dirty).unwrap_or(false) {

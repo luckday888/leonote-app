@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::api::preferences::{
-    preferences_from_cache, preferences_write_cache, valid_richtext_toolbar_item, Preferences,
+    drop_unsupported_last_notebook, filter_server_preference_keys, preferences_from_cache,
+    preferences_write_cache, valid_richtext_toolbar_item, Preferences, SERVER_PREFERENCE_KEYS,
 };
 use crate::db::{self, NewOutboundOp};
 use crate::error::{ClientError, SerializableError};
@@ -77,8 +78,13 @@ pub async fn preferences_save(
     req: SavePreferencesRequest,
 ) -> Result<Preferences, SerializableError> {
     validate_save_request(&req)?;
-    let payload = serde_json::to_string(&req)
+    // 出站只带服务端白名单内的键：default_notebook_pid 是本地专用键，
+    // 服务端不认，发过去会整单 400「未知偏好键」。
+    let mut payload_value = serde_json::to_value(&req)
         .map_err(|error| ClientError::Storage(format!("序列化个人偏好失败：{error}")).to_serializable())?;
+    filter_server_preference_keys(&mut payload_value);
+    drop_unsupported_last_notebook(&mut payload_value);
+    let payload = payload_value.to_string();
     let saved_at = chrono::Utc::now().to_rfc3339();
 
     let preferences = state
@@ -198,4 +204,88 @@ fn validate_notebook_pid(pid: &str) -> Result<(), SerializableError> {
 
 fn validation(message: &str) -> SerializableError {
     SerializableError::new("VALIDATION_FAILED", message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request_with_default_notebook() -> SavePreferencesRequest {
+        SavePreferencesRequest {
+            default_editor: "markdown".to_string(),
+            theme: "system".to_string(),
+            notes_sort: "updated_desc".to_string(),
+            page_size: 50,
+            default_notebook_pid: Some("01J8Z0QK9F5T6R7V8W9X0Y1Z2A".to_string()),
+            markdown_live_preview: true,
+            richtext_toolbar_icon_size: 16,
+            richtext_toolbar_items: vec!["bold".to_string()],
+            last_notebook_pid: None,
+        }
+    }
+
+    /// 按出站规则生成服务端 payload（过滤白名单外键 + 处理最近笔记本）
+    fn outbound_payload(req: &SavePreferencesRequest) -> serde_json::Value {
+        let mut payload = serde_json::to_value(req).expect("偏好可序列化");
+        filter_server_preference_keys(&mut payload);
+        drop_unsupported_last_notebook(&mut payload);
+        payload
+    }
+
+    /// 护栏：出站偏好 payload 只能含服务端白名单内的键。
+    /// 服务端遇到白名单外的键会整单 400「未知偏好键」，
+    /// 其中 default_notebook_pid 是桌面端本地专用键，绝不能发给服务端。
+    #[test]
+    fn outbound_preference_payload_only_contains_server_keys() {
+        let payload = outbound_payload(&request_with_default_notebook());
+        let object = payload.as_object().expect("偏好 payload 必须是对象");
+        for key in SERVER_PREFERENCE_KEYS {
+            if *key == "last_notebook_pid" {
+                continue;
+            }
+            assert!(object.contains_key(*key), "缺少服务端接受的键 {key}");
+        }
+        assert!(
+            !object.contains_key("default_notebook_pid"),
+            "默认笔记本只保留在本地，不能发给服务端"
+        );
+        for key in object.keys() {
+            assert!(
+                SERVER_PREFERENCE_KEYS.contains(&key.as_str()),
+                "出站偏好 payload 出现了服务端不接受的键 {key}"
+            );
+        }
+    }
+
+    /// 护栏：最近笔记本为空或仍是本地临时 pid 时不能发给服务端。
+    /// 服务端是局部更新，带 null 会清空服务端已有值；临时 pid 服务端不认识会整单 400。
+    #[test]
+    fn outbound_preference_payload_skips_unusable_last_notebook() {
+        let mut req = request_with_default_notebook();
+
+        let payload = outbound_payload(&req);
+        assert!(
+            !payload.as_object().unwrap().contains_key("last_notebook_pid"),
+            "空最近笔记本不应发给服务端"
+        );
+
+        req.last_notebook_pid = Some("t_01J8Z0QK9F5T6R7V8W9X0Y1Z2A".to_string());
+        let payload = outbound_payload(&req);
+        assert!(
+            !payload.as_object().unwrap().contains_key("last_notebook_pid"),
+            "本地临时 pid 不能发给服务端"
+        );
+
+        req.last_notebook_pid = Some("01J8Z0QK9F5T6R7V8W9X0Y1Z2A".to_string());
+        let payload = outbound_payload(&req);
+        assert_eq!(
+            payload
+                .as_object()
+                .unwrap()
+                .get("last_notebook_pid")
+                .and_then(|v| v.as_str()),
+            Some("01J8Z0QK9F5T6R7V8W9X0Y1Z2A"),
+            "服务端已存在的笔记本可以正常同步"
+        );
+    }
 }
