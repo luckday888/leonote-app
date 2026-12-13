@@ -458,9 +458,11 @@ export function renderAccount(
   function renderDevices(devices: DeviceInfo[]): void {
     clear(deviceGroup.body);
     deviceGroup.badge.hidden = false;
-    deviceGroup.badge.textContent = `${devices.length} 台设备`;
     const list = el('div', { class: 'dev-list' });
-    for (const device of devices) {
+    // 后端返回含已吊销设备（active=false），列表应只展示仍有效的设备
+    const activeDevices = devices.filter((device) => device.active);
+    deviceGroup.badge.textContent = `${activeDevices.length} 台设备`;
+    for (const device of activeDevices) {
       const row = el('article', { class: `dev-row${device.current ? ' cur' : ''}` });
       const iconBox = el('span', { class: 'dev-icon' });
       iconBox.appendChild(icon('monitor', 20));
@@ -494,7 +496,7 @@ export function renderAccount(
       }
       list.appendChild(row);
     }
-    if (devices.length === 0) list.appendChild(el('p', { class: 'hint' }, '暂无有效设备'));
+    if (activeDevices.length === 0) list.appendChild(el('p', { class: 'hint' }, '暂无有效设备'));
     deviceGroup.body.appendChild(list);
     const logoutAll = el('button', { class: 'btn btn-d', type: 'button' }, '退出全部设备');
     logoutAll.addEventListener('click', () => openConfirm({
