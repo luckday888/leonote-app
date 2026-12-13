@@ -15,6 +15,10 @@ pub mod state;
 pub mod sync;
 pub mod update;
 
+/// 护栏模块：仅测试期编译，用于锁死前端样式与实现约定
+#[cfg(test)]
+mod markdown_preview_styles;
+
 /// 应用启动入口：初始化各模块、注册命令、启动窗口与托盘
 pub fn run() {
     // Linux WebKitGTK 的 DMA-BUF 合成在部分桌面环境只输出白屏，默认回退到软件绘制。

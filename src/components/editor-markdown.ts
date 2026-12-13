@@ -1,6 +1,7 @@
 // Markdown 编辑器：编写/分栏/预览、可调分隔条、目录、上传重试与安全预览
 
 import { el } from '../core/dom';
+import { markTaskItems } from '../core/markdown';
 import { storageGet, storageSet } from '../core/storage';
 import type { FileMetadata } from '../ipc/files';
 import type { EditorHeading } from './editor-rich';
@@ -415,6 +416,7 @@ export class MarkdownEditor {
       if (marked && purify) {
         // Markdown 预览唯一 innerHTML：marked 产物必须再经 DOMPurify 净化。
         this.preview.innerHTML = sanitizeNoteHtml(purify, marked.parse(this.textarea.value, { async: false, gfm: true }));
+        markTaskItems(this.preview);
       } else {
         this.preview.textContent = this.textarea.value;
       }

@@ -2,6 +2,7 @@
 // 服务端 HTML 不信任直接挂载，统一经 DOMParser 解析后按标签/属性/URL 白名单重建。
 
 import { clear, el } from '../core/dom';
+import { markTaskItems } from '../core/markdown';
 import { icon } from '../components/icons';
 import { renderShareMindmap } from '../components/share-mindmap';
 import type { ClientError } from '../ipc/client';
@@ -30,7 +31,7 @@ export interface ShareViewOptions {
 const ALLOWED_TAGS = new Set([
   'a', 'b', 'blockquote', 'br', 'code', 'dd', 'del', 'details', 'div', 'dl', 'dt',
   'em', 'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i',
-  'img', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'small', 'span', 'strong',
+  'img', 'input', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'small', 'span', 'strong',
   'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul',
 ]);
 const DROP_SUBTREE = new Set([
@@ -442,6 +443,7 @@ export function renderShareView(
     );
     const body = el('div', { class: 'share-note-content' });
     appendSanitizedHtml(body, content.rendered_html, resolvedServerBase);
+    markTaskItems(body);
     article.appendChild(body);
     return article;
   };
@@ -605,6 +607,12 @@ function copySafeAttributes(source: Element, target: HTMLElement, tag: string, s
   } else if (tag === 'td' || tag === 'th') {
     copyIntegerAttribute(source, target, 'colspan', 1, 100);
     copyIntegerAttribute(source, target, 'rowspan', 1, 100);
+  } else if (tag === 'input') {
+    // 只读分享页仅保留任务列表的勾选框，其它类型一律丢弃
+    if ((source.getAttribute('type') ?? '').toLowerCase() !== 'checkbox') return false;
+    target.setAttribute('type', 'checkbox');
+    target.setAttribute('disabled', '');
+    if (source.hasAttribute('checked')) target.setAttribute('checked', '');
   }
   return true;
 }

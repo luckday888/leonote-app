@@ -500,43 +500,164 @@
   line-height: 1.7;
 }
 
+/* ---- Markdown 预览内容排版 ----
+   预览正文由 marked 渲染，元素结构固定，样式全部在这里定版。
+   注意：全局 reset（base.css / prototype.css）会清掉列表缩进、段落间距，
+   并把链接改成无色无下划线，因此下面每条规则都以 .markdown-preview 前缀逐项覆盖，
+   否则会出现「列表平铺、段落挤成一坨、行内代码看不出是代码」。 */
 .markdown-preview {
   min-width: 0;
   overflow-y: auto;
   padding: var(--space-5);
   color: var(--text-primary);
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.75;
 }
 
-.markdown-preview img {
-  max-width: 100%;
+/* 标题 */
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview h4,
+.markdown-preview h5,
+.markdown-preview h6 {
+  margin: 26px 0 12px;
+  color: var(--text-primary);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+  text-wrap: balance;
+}
+
+.markdown-preview h1 { font-size: 26px; letter-spacing: -.02em; }
+.markdown-preview h2 { font-size: 21px; }
+.markdown-preview h3 { font-size: 18px; }
+.markdown-preview h4 { font-size: 16px; }
+.markdown-preview h5 { font-size: 14px; color: var(--text-secondary); }
+.markdown-preview h6 { font-size: 13px; color: var(--text-muted); }
+
+/* 正文首个元素不额外留白 */
+.markdown-preview > :first-child { margin-top: 0; }
+
+/* 段落 */
+.markdown-preview p { margin: 0 0 14px; overflow-wrap: anywhere; }
+.markdown-preview p:last-child { margin-bottom: 0; }
+
+/* 列表：缩进与嵌套层级 */
+.markdown-preview ul { margin: 0 0 16px; padding-left: 26px; }
+.markdown-preview ol { margin: 0 0 16px; padding-left: 26px; }
+.markdown-preview li { margin: 5px 0; overflow-wrap: anywhere; }
+.markdown-preview li > ul { margin: 5px 0 0; padding-left: 24px; }
+.markdown-preview li > ol { margin: 5px 0 0; padding-left: 24px; }
+.markdown-preview li > p { margin-bottom: 4px; }
+.markdown-preview li::marker { color: var(--text-muted); }
+
+/* 任务列表：marked 渲染出的条目不带类名，由编辑器补 .md-task */
+.markdown-preview li.md-task { list-style: none; }
+.markdown-preview li.md-task > input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0 8px 0 0;
+  vertical-align: -2px;
+  accent-color: var(--accent);
+  cursor: default;
+  opacity: 1;
+}
+
+/* 行内代码与代码块 */
+.markdown-preview code {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  color: var(--accent-strong);
+  font: .88em/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 .markdown-preview pre {
   overflow-x: auto;
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
+  margin: 0 0 16px;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
 }
 
+.markdown-preview pre code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: normal;
+}
+
+/* 引用 */
 .markdown-preview blockquote {
-  margin-inline: 0;
-  padding-inline-start: var(--space-3);
+  margin: 0 0 16px;
+  padding: 10px 16px;
   border-inline-start: 3px solid var(--accent-border);
+  background: var(--accent-soft);
   color: var(--text-secondary);
 }
 
-.markdown-preview table {
-  width: 100%;
-  border-collapse: collapse;
+.markdown-preview blockquote > :last-child { margin-bottom: 0; }
+
+/* 链接 */
+.markdown-preview a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
 }
 
-.markdown-preview th,
-.markdown-preview td {
-  padding: var(--space-2);
+.markdown-preview a:hover { color: var(--accent-strong); }
+
+/* 分隔线 */
+.markdown-preview hr {
+  height: 1px;
+  margin: 22px 0;
+  border: 0;
+  background: var(--border);
+}
+
+/* 图片 */
+.markdown-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+/* 表格 */
+.markdown-preview table {
+  width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.markdown-preview th {
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-weight: 600;
   text-align: left;
 }
+
+.markdown-preview td {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* 强调 */
+.markdown-preview strong { font-weight: 650; }
+.markdown-preview em { font-style: italic; }
+.markdown-preview del { color: var(--text-muted); }
 
 /* ---- 附件与标签 ---- */
 .attachment-list {
