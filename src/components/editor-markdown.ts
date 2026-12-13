@@ -43,6 +43,7 @@ export class MarkdownEditor {
   private uploadSequence = 0;
   private readonly pending = new Set<Promise<void>>();
   private readonly failed = new Set<string>();
+  private syncingScroll = false;
 
   private constructor(
     private readonly container: HTMLElement,
@@ -106,6 +107,8 @@ export class MarkdownEditor {
     textarea.addEventListener('paste', instance.onPaste);
     textarea.addEventListener('drop', instance.onDrop);
     textarea.addEventListener('dragover', instance.onDragOver);
+    textarea.addEventListener('scroll', instance.onEditorScroll);
+    preview.addEventListener('scroll', instance.onPreviewScroll);
     divider.addEventListener('pointerdown', instance.onDividerDown);
     divider.addEventListener('keydown', instance.onDividerKeydown);
     for (const [mode, button] of modeButtons) {
@@ -223,6 +226,8 @@ export class MarkdownEditor {
     this.textarea.removeEventListener('paste', this.onPaste);
     this.textarea.removeEventListener('drop', this.onDrop);
     this.textarea.removeEventListener('dragover', this.onDragOver);
+    this.textarea.removeEventListener('scroll', this.onEditorScroll);
+    this.preview.removeEventListener('scroll', this.onPreviewScroll);
     this.divider.removeEventListener('pointerdown', this.onDividerDown);
     this.divider.removeEventListener('keydown', this.onDividerKeydown);
     this.toolbar.remove();
@@ -279,6 +284,37 @@ export class MarkdownEditor {
     event.preventDefault();
     this.setSplitPercent(next);
   };
+
+  // 分栏模式下编辑区与预览区按滚动比例双向联动，避免一侧滚动另一侧静止
+  private readonly onEditorScroll = (): void => {
+    if (this.syncingScroll || this.viewMode !== 'split') return;
+    const ratio = this.scrollRatio(this.textarea);
+    if (ratio == null) return;
+    this.syncingScroll = true;
+    this.applyScrollRatio(this.preview, ratio);
+    this.syncingScroll = false;
+  };
+
+  private readonly onPreviewScroll = (): void => {
+    if (this.syncingScroll || this.viewMode !== 'split') return;
+    const ratio = this.scrollRatio(this.preview);
+    if (ratio == null) return;
+    this.syncingScroll = true;
+    this.applyScrollRatio(this.textarea, ratio);
+    this.syncingScroll = false;
+  };
+
+  /** 元素当前滚动比例（0～1）；不可滚动时返回 null，避免无谓误差累积 */
+  private scrollRatio(element: HTMLElement): number | null {
+    const max = element.scrollHeight - element.clientHeight;
+    if (max <= 0) return null;
+    return element.scrollTop / max;
+  }
+
+  private applyScrollRatio(element: HTMLElement, ratio: number): void {
+    const max = element.scrollHeight - element.clientHeight;
+    element.scrollTop = Math.max(0, max * ratio);
+  }
 
   private uploadImages(files: FileList | null, event: Event): void {
     if (!this.options.onUploadImage || !files) return;
