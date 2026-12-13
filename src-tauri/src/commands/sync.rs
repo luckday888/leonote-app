@@ -15,6 +15,8 @@ pub struct SyncStatus {
     pub last_sync_at: Option<String>,
     pub pending_outbound: i64,
     pub last_error: Option<String>,
+    /// 未处理的冲突留档条数；只作为冲突入口的角标数量，不影响同步状态本身
+    pub conflict_count: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -27,6 +29,8 @@ pub struct ConflictView {
     pub local_content: String,
     pub state: String,
     pub created_at: String,
+    /// 冲突副本笔记标题：告诉用户「我的内容存到哪里去了」
+    pub copy_title: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -236,26 +240,38 @@ async fn read_status(state: &AppState) -> Result<SyncStatus, SerializableError> 
             ))
         })
         .map_err(|error| error.to_serializable())?;
-    let mut state_name = match engine_state {
-        SyncState::Idle => "idle",
-        SyncState::Pulling => "pulling",
-        SyncState::Pushing => "pushing",
-        SyncState::Offline => "offline",
-        SyncState::Conflict => "error",
-    };
-    let mut last_error = meta.last_error;
-    if conflicts > 0 && last_error.is_none() {
-        last_error = Some(format!("存在 {conflicts} 条待处理冲突"));
-    }
-    if engine_state == SyncState::Idle && last_error.is_some() {
-        state_name = "error";
-    }
+    let last_error = meta.last_error;
+    let state_name = sync_state_name(engine_state, last_error.is_some());
     Ok(SyncStatus {
         state: state_name.to_string(),
         last_sync_at: meta.last_success_at,
         pending_outbound: pending,
         last_error,
+        conflict_count: conflicts as i64,
     })
+}
+
+/// 同步徽标的状态名，只反映「同步本身」的状态。
+///
+/// 冲突留档不算同步失败：409 处理完成后原笔记已回滚到服务端版本、冲突副本已上传，
+/// 内容与云端一致。若把留档条数当成错误，顶栏会同时出现「已同步」与「存在 N 条待处理冲突」，
+/// 自相矛盾；冲突数量改由冲突入口的角标单独提示。
+///
+/// 引擎的 Conflict 只是「上一轮出过冲突」的标记，与 Idle 同义；
+/// 但真的同步失败（last_error 有值）仍要显示成错误，两者不冲突。
+fn sync_state_name(engine_state: SyncState, has_error: bool) -> &'static str {
+    match engine_state {
+        SyncState::Idle | SyncState::Conflict => {
+            if has_error {
+                "error"
+            } else {
+                "idle"
+            }
+        }
+        SyncState::Pulling => "pulling",
+        SyncState::Pushing => "pushing",
+        SyncState::Offline => "offline",
+    }
 }
 
 fn emit_status(app: &AppHandle, status: SyncStatus) -> Result<(), SerializableError> {
@@ -282,9 +298,10 @@ pub async fn conflicts_list(
         .store()
         .with_connection(|conn| {
             let conflicts = db::conflicts_list_open(conn)?;
-            Ok(conflicts
-                .into_iter()
-                .map(|conflict| ConflictView {
+            let mut views = Vec::with_capacity(conflicts.len());
+            for conflict in conflicts {
+                let copy_title = db::conflict_copy_title(conn, &conflict.created_at)?;
+                views.push(ConflictView {
                     id: conflict.id,
                     note_title: db::note_get(conn, &conflict.note_pid)
                         .ok()
@@ -296,8 +313,10 @@ pub async fn conflicts_list(
                     local_content: conflict.local_content,
                     state: conflict.state,
                     created_at: conflict.created_at,
-                })
-                .collect())
+                    copy_title,
+                });
+            }
+            Ok(views)
         })
         .map_err(|error| error.to_serializable())
 }
@@ -422,4 +441,23 @@ pub async fn search_local(
             Ok(result)
         })
         .map_err(|error: ClientError| error.to_serializable())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 同步徽标状态只反映同步本身：
+    /// 冲突留档不等于同步失败，必须映射成 idle，
+    /// 否则顶栏会同时出现「已同步」和红色错误提示，自相矛盾。
+    #[test]
+    fn sync_state_name_does_not_treat_conflict_as_failure() {
+        assert_eq!(sync_state_name(SyncState::Idle, false), "idle");
+        assert_eq!(sync_state_name(SyncState::Idle, true), "error");
+        assert_eq!(sync_state_name(SyncState::Conflict, false), "idle");
+        assert_eq!(sync_state_name(SyncState::Conflict, true), "error");
+        assert_eq!(sync_state_name(SyncState::Offline, false), "offline");
+        assert_eq!(sync_state_name(SyncState::Pulling, false), "pulling");
+        assert_eq!(sync_state_name(SyncState::Pushing, false), "pushing");
+    }
 }

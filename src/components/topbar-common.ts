@@ -138,7 +138,19 @@ export function createTopbarCommon(options: TopbarCommonOptions = {}): TopbarCom
   searchHost.appendChild(filterButton);
   searchHost.appendChild(el('span', { class: 'kbd', 'aria-hidden': 'true' }, 'Ctrl K'));
 
-  const conflictButton = iconButton('alert', '同步冲突', { className: 'icon-button' });
+  const conflictButton = iconButton('alert', '同步冲突', { className: 'icon-button conflict-entry' });
+  // 冲突数量角标：冲突留档不代表同步失败，但必须让用户一眼看到有东西待处理并能点进去
+  const conflictCount = el('span', { class: 'conflict-entry-count', 'aria-hidden': 'true' });
+  conflictCount.hidden = true;
+  conflictButton.appendChild(conflictCount);
+  const applyConflictCount = (count: number): void => {
+    conflictCount.textContent = count > 99 ? '99+' : String(count);
+    conflictCount.hidden = count <= 0;
+    conflictButton.classList.toggle('has-conflict', count > 0);
+    conflictButton.title = count > 0 ? `同步冲突（${count} 条待处理）` : '同步冲突';
+    conflictButton.setAttribute('aria-label', count > 0 ? `同步冲突，${count} 条待处理` : '同步冲突');
+  };
+  applyConflictCount(0);
   const writingButton = iconButton('writing', '写作模式', { className: 'icon-button writing-toggle' });
   writingButton.setAttribute('aria-pressed', 'false');
   writingButton.title = '写作模式（Ctrl/⌘+E）';
@@ -180,6 +192,8 @@ export function createTopbarCommon(options: TopbarCommonOptions = {}): TopbarCom
     openModal({
       title: '同步冲突',
       content: host,
+      // 冲突条目要并排展示本地与服务端两份正文，默认弹窗宽度不够
+      size: 'conflict',
       onClose: () => {
         center?.destroy();
         activeConflictCenter = null;
@@ -210,9 +224,10 @@ export function createTopbarCommon(options: TopbarCommonOptions = {}): TopbarCom
       }
       return result;
     },
+    onConflictCountChange: applyConflictCount,
     onError: options.onError ?? ((error) => toast(String(error), 'error')),
   });
-  syncHost.appendChild(syncBadge.element);
+  syncHost.appendChild(syncBadge.host);
   void syncStatus().then((status) => syncBadge?.update(status)).catch(options.onError);
 
   // 写作模式快捷键（Ctrl/⌘+E）

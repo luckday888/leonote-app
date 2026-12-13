@@ -13,6 +13,8 @@ export interface SyncStatus {
   last_sync_at?: string | null;
   pending_outbound: number;
   last_error?: string | null;
+  /** 未处理的冲突留档条数；只用于冲突入口角标，不代表同步失败 */
+  conflict_count: number;
 }
 
 /** sync://event 的瘦事件载荷，不包含正文 */
@@ -40,6 +42,8 @@ export interface Conflict {
   local_content: string;
   state: ConflictState;
   created_at: string;
+  /** 冲突副本笔记标题：告诉用户本地内容存到了哪 */
+  copy_title?: string | null;
 }
 
 export interface ConflictResolveResult {

@@ -714,18 +714,248 @@
   color: var(--warning);
 }
 
+/* 同步徽标容器：徽标按钮 + 错误提示芯片 */
+.sync-status-host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* 同步错误文案：独立芯片，不再是徽标按钮内部的绝对定位浮层。
+ * 原来它是浮层，会盖住顶栏下方的「编辑/分栏/预览」按钮；
+ * 且它是同步徽标的子元素，点它只会冒泡触发一次同步，用户点了像没反应。
+ * 现在改为同级芯片：截断显示、完整文案走 title，点击可直接重试同步。 */
 .sync-status-error {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  z-index: 20;
-  width: 260px;
-  padding: var(--space-2);
+  max-width: 260px;
+  padding: 2px 8px;
   border: 1px solid var(--danger);
   border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  background: var(--danger-soft);
   color: var(--danger);
-  box-shadow: var(--shadow-md);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sync-status-error:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger-hover);
+  color: var(--danger-hover);
+}
+
+/* 冲突入口：⚠ 图标按钮 + 未处理冲突数量角标 */
+.conflict-entry {
+  position: relative;
+}
+
+.conflict-entry-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: var(--on-primary);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.conflict-entry.has-conflict {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---- 冲突中心 ---- */
+.conflict-center {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 68vh;
+  overflow-y: auto;
+}
+
+.conflict-center-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.conflict-center-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.conflict-center-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.conflict-center-count {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.conflict-center-refresh {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.conflict-center-empty {
+  margin: 0;
+  padding: var(--space-6) 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.conflict-center-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.conflict-center-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+
+.conflict-center-item[data-state="open"] {
+  border-color: var(--accent-border);
+}
+
+.conflict-center-item-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.conflict-center-item-header h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conflict-center-version {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.conflict-center-item-header time {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+/* 冲突原因：说明为什么冲突、哪份内容生效、本地内容去哪了 */
+.conflict-center-reason {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.conflict-center-copy {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.conflict-center-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.conflict-center-details > summary {
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.conflict-center-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.conflict-center-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.conflict-center-column h4 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.conflict-center-content {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  max-height: 30vh;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.conflict-center-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.conflict-center-resolved {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 860px) {
+  .conflict-center-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @keyframes sync-pulse {

@@ -114,6 +114,7 @@ export class ConflictCenter {
     );
 
     const details = el('details', { class: 'conflict-center-details' });
+    details.open = true;
     details.appendChild(el('summary', {}, '查看双方内容'));
     const columns = el('div', { class: 'conflict-center-columns' });
     columns.append(
@@ -121,13 +122,22 @@ export class ConflictCenter {
       conflictColumn('服务端内容', conflict.server_content ?? ''),
     );
     details.appendChild(columns);
-    item.append(header, details);
+    item.append(header);
 
     const inboundSkipped = conflict.state === 'inbound_skipped';
     if (conflict.state !== 'open' && !inboundSkipped) {
       item.appendChild(el('p', { class: 'conflict-center-resolved' }, stateLabel(conflict.state)));
       return item;
     }
+
+    // 直接写明冲突原因与本地内容的下落，否则用户只看到版本号，无从判断发生了什么
+    item.appendChild(el('p', { class: 'conflict-center-reason' }, conflictReason(conflict)));
+    if (conflict.copy_title?.trim()) {
+      item.appendChild(
+        el('p', { class: 'conflict-center-copy' }, `冲突副本：${conflict.copy_title.trim()}`),
+      );
+    }
+    item.appendChild(details);
 
     const actions = el('div', { class: 'conflict-center-actions' });
     const keep = el('button', { class: 'primary', type: 'button' },
@@ -209,6 +219,18 @@ function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '时间未知';
   return date.toLocaleString('zh-CN', { hour12: false });
+}
+
+/**
+ * 冲突原因文案。
+ * 以前这里只显示版本号和时间，用户看不出「为什么冲突、现在哪份内容生效、我的内容去哪了」，
+ * 于是只能看到一条「存在 N 条待处理冲突」的红色提示却无从处理。
+ */
+function conflictReason(conflict: Conflict): string {
+  if (conflict.state === 'inbound_skipped') {
+    return `服务端已有版本 ${conflict.server_version}，但本地存在未同步的修改，远端变更被跳过；本地内容未被覆盖，服务端内容尚未写入本机。`;
+  }
+  return `本地保存时服务端已有版本 ${conflict.server_version}，版本不一致产生冲突；服务端内容已生效，本地内容已另存为冲突副本。`;
 }
 
 function stateLabel(state: Conflict['state']): string {

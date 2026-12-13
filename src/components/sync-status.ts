@@ -8,6 +8,8 @@ import type { SyncState, SyncStatus } from '../ipc/sync';
 export interface SyncStatusBadgeOptions {
   initialStatus?: SyncStatus;
   onSyncNow(): Promise<SyncStatus>;
+  /** 冲突留档条数变化时回调，供冲突入口显示角标 */
+  onConflictCountChange?(count: number): void;
   onError(error: unknown): void;
 }
 
@@ -16,6 +18,7 @@ const DEFAULT_STATUS: SyncStatus = {
   last_sync_at: null,
   pending_outbound: 0,
   last_error: null,
+  conflict_count: 0,
 };
 
 const STATE_LABELS: Record<SyncState, string> = {
@@ -28,21 +31,25 @@ const STATE_LABELS: Record<SyncState, string> = {
 
 /** 顶栏同步状态组件；destroy 会退订 Tauri 事件并移除节点 */
 export class SyncStatusBadge {
+  /** 容器：同步徽标按钮 + 错误提示芯片 */
+  readonly host: HTMLElement;
   readonly element: HTMLButtonElement;
 
   private readonly badge: HTMLElement;
   private readonly stateLabel: HTMLElement;
   private readonly lastSync: HTMLTimeElement;
   private readonly pending: HTMLElement;
-  private readonly error: HTMLElement;
+  private readonly error: HTMLButtonElement;
   private readonly cloudIcon: SVGElement;
   private readonly unlisten: Unsubscribe;
   private status: SyncStatus;
   private syncing = false;
   private destroyed = false;
+  private conflictCount = 0;
 
   constructor(private readonly options: SyncStatusBadgeOptions) {
     this.status = options.initialStatus ?? DEFAULT_STATUS;
+    this.host = el('div', { class: 'sync-status-host' });
     this.element = el('button', {
       class: 'sync-status',
       'data-state': this.status.state,
@@ -64,9 +71,18 @@ export class SyncStatusBadge {
     );
 
     this.pending = el('span', { class: 'sync-status-pending' });
-    this.error = el('span', { class: 'sync-status-error', role: 'alert' });
     this.cloudIcon = icon('cloud', 16, 'sync-status-icon');
-    this.element.append(this.badge, this.pending, this.error, this.cloudIcon);
+    this.element.append(this.badge, this.pending, this.cloudIcon);
+
+    // 错误提示独立于同步徽标按钮：
+    // 原来它是徽标的子元素且绝对定位浮层，既盖住顶栏下方的工具栏按钮，
+    // 点它又只会冒泡触发一次同步，用户点了像没反应。
+    this.error = el('button', { class: 'sync-status-error', type: 'button' });
+    this.error.hidden = true;
+    this.error.addEventListener('click', () => {
+      void this.runSync();
+    });
+    this.host.append(this.element, this.error);
 
     this.element.addEventListener('click', () => {
       void this.runSync();
@@ -97,7 +113,7 @@ export class SyncStatusBadge {
     if (this.destroyed) return;
     this.destroyed = true;
     this.unlisten();
-    this.element.remove();
+    this.host.remove();
   }
 
   private async runSync(): Promise<void> {
@@ -119,12 +135,20 @@ export class SyncStatusBadge {
     }
   }
 
+  /** 冲突条数变化时通知外部（冲突入口角标）；只通知变化，避免每次重绘都回调 */
+  private reportConflictCount(count: number): void {
+    if (this.destroyed || count === this.conflictCount) return;
+    this.conflictCount = count;
+    this.options.onConflictCountChange?.(count);
+  }
+
   private render(): void {
     const state = this.status.state;
     const errorMessage = state === 'error' ? this.status.last_error?.trim() : '';
     const lastSyncText = formatLastSync(this.status.last_sync_at);
     this.element.dataset.state = state;
     this.badge.dataset.state = state;
+    this.reportConflictCount(this.status.conflict_count);
 
     const label = this.syncing
       ? '同步中…'
@@ -146,6 +170,12 @@ export class SyncStatusBadge {
 
     this.error.textContent = errorMessage ?? '';
     this.error.hidden = !errorMessage;
+    this.error.title = errorMessage ?? '';
+    this.error.disabled = this.syncing;
+    this.error.setAttribute(
+      'aria-label',
+      errorMessage ? `同步失败：${errorMessage}，点击重试同步` : '',
+    );
 
     const statusText = `${label}${this.status.last_sync_at ? `，最后同步 ${lastSyncText}` : ''}`;
     this.badge.setAttribute(

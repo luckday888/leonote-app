@@ -1745,6 +1745,22 @@ pub fn conflict_create(conn: &Connection, conflict: &NewConflict) -> Result<i64,
     Ok(conn.last_insert_rowid())
 }
 
+/// 查询冲突副本笔记标题。
+///
+/// 冲突副本与冲突留档同批创建，用 created_at 关联；查不到说明副本已被删除。
+/// 用于告诉用户「本地内容存到哪里去了」，否则冲突中心只显示版本号看不出所以然。
+pub fn conflict_copy_title(conn: &Connection, created_at: &str) -> Result<Option<String>, ClientError> {
+    conn.query_row(
+        "SELECT title FROM notes
+         WHERE is_conflict_copy = 1 AND created_at = ?1
+         ORDER BY pid LIMIT 1",
+        [created_at],
+        |row| row.get::<_, String>(0),
+    )
+    .optional()
+    .map_err(db_err)
+}
+
 /// 按 id 读取冲突留档
 pub fn conflict_get(conn: &Connection, id: i64) -> Result<Option<ConflictRecord>, ClientError> {
     conn.query_row(
@@ -3058,5 +3074,32 @@ mod tests {
 
         // 其他笔记不受影响
         assert!(!note_has_open_conflict(&conn, "n2").unwrap());
+    }
+
+    /// 冲突副本标题按「is_conflict_copy + created_at」关联：
+    /// 冲突中心要靠它告诉用户「本地内容存到了哪篇笔记」，
+    /// 关联错了就会指向普通笔记或查不到，冲突原因就说不清。
+    #[test]
+    fn conflict_copy_title_matches_only_the_copy_note() {
+        let conn = test_conn();
+        let created_at = "2026-01-02T03:04:05Z";
+
+        let mut copy = sample_note("copy_pid", "nb1", "原标题 的冲突副本 2026-01-02 03:04:05 UTC");
+        copy.is_conflict_copy = true;
+        copy.created_at = created_at.to_string();
+        note_upsert(&conn, &copy).unwrap();
+
+        // 同一时刻创建的普通笔记不能被误认成冲突副本
+        let mut normal = sample_note("normal_pid", "nb1", "普通笔记");
+        normal.created_at = created_at.to_string();
+        note_upsert(&conn, &normal).unwrap();
+
+        assert_eq!(
+            conflict_copy_title(&conn, created_at).unwrap().as_deref(),
+            Some("原标题 的冲突副本 2026-01-02 03:04:05 UTC")
+        );
+
+        // 没有对应副本时返回空，调用方据此隐藏「冲突副本」一行
+        assert_eq!(conflict_copy_title(&conn, "2026-01-01T00:00:00Z").unwrap(), None);
     }
 }
