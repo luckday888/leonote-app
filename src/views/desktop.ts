@@ -18,7 +18,10 @@ import {
   desktopSetGlobalShortcut,
   desktopSetGlobalShortcutEnabled,
   desktopCheckUpdates,
+  desktopInstallUpdate,
+  desktopErrorText,
   type DesktopSettings,
+  type UpdateInfo,
 } from '../ipc/desktop';
 
 export interface DesktopViewOptions {
@@ -104,19 +107,20 @@ export function renderDesktop(root: HTMLElement, options: DesktopViewOptions = {
   syncCard.append(syncHead, syncBody);
   content.appendChild(syncCard);
 
-  // 检查更新卡片
+  // 检查更新卡片：结果直接显示在卡片内，有新版本可一键安装
   const updateCard = el('section', { class: 'content-card' });
-  const updateBody = el('div', { class: 'card-body' });
-  const updateRow = el('div', { class: 'setting-row' });
-  const updateMain = el('div', { class: 'setting-row-main' });
-  const updateLabel = el('strong', {}, '检查更新');
-  updateLabel.appendChild(helpTip('当前版本 0.1.0 · 一期不执行静默自动更新。'));
-  updateMain.appendChild(updateLabel);
+  const updateHead = el('div', { class: 'card-head' });
+  const updateHeadText = el('div', { class: 'card-head-text' });
+  const updateTitle = el('h3', {}, '检查更新');
+  updateTitle.appendChild(helpTip('在应用内检查新版本，有新版本可直接安装，不跳转网页。'));
+  updateHeadText.appendChild(updateTitle);
   const updateButton = el('button', { class: 'button button-secondary', type: 'button' });
-  updateButton.append(icon('external', 16), document.createTextNode('检查更新'));
-  updateRow.append(updateMain, updateButton);
-  updateBody.appendChild(updateRow);
-  updateCard.appendChild(updateBody);
+  updateButton.append(icon('sync', 16), document.createTextNode('检查更新'));
+  updateHead.append(updateHeadText, updateButton);
+  const updateBody = el('div', { class: 'card-body' });
+  const updateStatus = el('div', { class: 'desktop-update-status' });
+  updateBody.appendChild(updateStatus);
+  updateCard.append(updateHead, updateBody);
   content.appendChild(updateCard);
 
   const shell = createAppShell({
@@ -240,10 +244,61 @@ export function renderDesktop(root: HTMLElement, options: DesktopViewOptions = {
     }
   };
 
+  /** 检查更新：结果显示在卡片内，不跳转网页 */
+  const renderUpdateResult = (info: UpdateInfo): void => {
+    clear(updateStatus);
+    if (!info.has_update) {
+      updateStatus.append(el('p', { class: 'desktop-update-latest' },
+        `当前已是最新版本（${info.current_version}）`));
+      return;
+    }
+    updateStatus.append(el('p', { class: 'desktop-update-new' },
+      `发现新版本 ${info.latest_version}（当前 ${info.current_version}）`));
+    const notes = info.notes.trim();
+    if (notes) {
+      updateStatus.append(el('p', { class: 'muted desktop-update-notes' }, notes));
+    }
+    if (!info.download_url) {
+      updateStatus.append(el('p', { class: 'muted' }, '当前平台暂无可用安装包。'));
+      return;
+    }
+    const installButton = el('button', { class: 'button button-primary', type: 'button' });
+    installButton.append(icon('download', 16), document.createTextNode('立即安装'));
+    installButton.addEventListener('click', () => {
+      installButton.disabled = true;
+      installButton.textContent = '正在下载并安装…';
+      void desktopInstallUpdate()
+        .then((result) => {
+          if (destroyed) return;
+          installButton.textContent = '正在重启…';
+          toast(result.message, 'success');
+        })
+        .catch((error: unknown) => {
+          if (destroyed) return;
+          toast(desktopErrorText(error, '安装更新失败'), 'error');
+          installButton.disabled = false;
+          installButton.textContent = '立即安装';
+        });
+    });
+    updateStatus.append(installButton);
+  };
+
   updateButton.addEventListener('click', () => {
     updateButton.disabled = true;
+    clear(updateStatus);
+    updateStatus.append(el('p', { class: 'muted' }, '正在检查更新…'));
     void desktopCheckUpdates()
-      .catch(showError)
+      .then((info) => {
+        if (destroyed) return;
+        renderUpdateResult(info);
+      })
+      .catch((error: unknown) => {
+        if (destroyed) return;
+        const message = desktopErrorText(error, '检查更新失败');
+        clear(updateStatus);
+        updateStatus.append(el('p', { class: 'desktop-update-error' }, message));
+        toast(message, 'error');
+      })
       .finally(() => {
         updateButton.disabled = false;
       });
@@ -298,19 +353,20 @@ function renderDesktopSettings(
     settings.global_shortcut_enabled,
   );
 
-  const shortcut = el('input', {
+  // 当前快捷键值（录制框回显与保存都以此为准）
+  let shortcutValue: string = settings.global_shortcut;
+  const shortcut = el('button', {
     id: 'global-shortcut',
-    class: 'input mono',
-    type: 'text',
-    placeholder: 'CommandOrControl+Shift+L',
-    spellcheck: 'false',
+    class: 'shortcut-capture',
+    type: 'button',
   });
-  shortcut.value = settings.global_shortcut;
+  const shortcutKbd = el('kbd', {}, shortcutValue);
+  shortcut.appendChild(shortcutKbd);
   shortcut.disabled = !settings.global_shortcut_enabled;
   const shortcutRow = el('div', { class: 'setting-row' });
   const shortcutMain = el('div', { class: 'setting-row-main' });
   const shortcutLabel = el('label', { for: 'global-shortcut' }, '快捷键组合');
-  shortcutLabel.appendChild(helpTip('使用 + 连接修饰键，修改后立即注册。'));
+  shortcutLabel.appendChild(helpTip('点击后按下组合键即可录制，Esc 取消。'));
   shortcutMain.appendChild(shortcutLabel);
   const shortcutControl = el('div', { class: 'setting-row-control' });
   shortcutControl.appendChild(shortcut);
@@ -342,14 +398,54 @@ function renderDesktopSettings(
       },
     );
   });
-  shortcut.addEventListener('change', () => {
+
+  // 录制快捷键：点击进入录制态，keydown 捕获组合键，Esc 取消
+  let recording = false;
+  const recordedBefore = (): void => {
+    shortcutKbd.textContent = shortcutValue;
+    shortcut.classList.remove('recording');
+  };
+  const cancelRecord = (): void => {
+    recording = false;
+    recordedBefore();
+  };
+  shortcut.addEventListener('click', () => {
+    if (recording) return;
+    recording = true;
+    shortcut.classList.add('recording');
+    shortcutKbd.textContent = '请按下组合键…（Esc 取消）';
+  });
+  shortcut.addEventListener('keydown', (event) => {
+    if (!recording || shortcut.disabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      cancelRecord();
+      return;
+    }
+    // 忽略单独按下的修饰键，等待主键
+    if (event.key === 'Control' || event.key === 'Shift' || event.key === 'Alt' || event.key === 'Meta') {
+      return;
+    }
+    const parts: string[] = [];
+    if (event.ctrlKey || event.metaKey) parts.push('CommandOrControl');
+    if (event.shiftKey) parts.push('Shift');
+    if (event.altKey) parts.push('Alt');
+    parts.push(event.code);
+    const next = parts.join('+');
+    shortcutValue = next;
+    shortcutKbd.textContent = next;
+    recording = false;
+    shortcut.classList.remove('recording');
     save(
-      () => desktopSetGlobalShortcut(shortcut.value.trim()),
-      (next) => {
-        shortcut.value = next.global_shortcut;
+      () => desktopSetGlobalShortcut(next),
+      (applied) => {
+        shortcutValue = applied.global_shortcut;
+        shortcutKbd.textContent = applied.global_shortcut;
       },
     );
   });
+  shortcut.addEventListener('blur', cancelRecord);
 
   // 手动保存：把当前全部桌面设置重新提交一次（自动保存之外的手动入口）
   const saveAll = async (): Promise<void> => {
@@ -357,7 +453,7 @@ function renderDesktopSettings(
     await desktopSetAutostart(autostart.input.checked);
     const next = await desktopSetGlobalShortcutEnabled(shortcutEnabled.input.checked);
     shortcut.disabled = !next.global_shortcut_enabled;
-    await desktopSetGlobalShortcut(shortcut.value.trim());
+    await desktopSetGlobalShortcut(shortcutValue.trim());
     toast('已保存', 'success');
   };
   return { saveAll };

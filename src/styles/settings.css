@@ -1629,3 +1629,73 @@
 .account-page .adm-group-head .badge {
   margin-left: auto;
 }
+
+/* 快捷键录制框：点击进入录制态，按下组合键即捕获 */
+.shortcut-capture {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shortcut-capture:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.shortcut-capture.recording {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.shortcut-capture kbd {
+  font-family: inherit;
+  font-weight: 550;
+}
+.shortcut-capture.recording kbd {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* 桌面设置里的更新区：检查结果直接显示在弹窗内 */
+.desktop-update-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.desktop-update-status {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.desktop-update-status p {
+  margin: 0;
+}
+
+.desktop-update-new {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.desktop-update-latest {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.desktop-update-error {
+  color: var(--danger);
+}
+
+.desktop-update-notes {
+  max-width: 460px;
+  white-space: pre-wrap;
+}
+
