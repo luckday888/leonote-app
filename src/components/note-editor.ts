@@ -51,6 +51,8 @@ export interface NoteEditorCallbacks {
     title: string;
     content: string;
     contentType: NoteContentType;
+    /** 用户主动点击保存为真；自动保存为假，不写入版本历史 */
+    manual?: boolean;
   }): Promise<Note>;
   onError(error: ClientError): void;
   onToggleWritingMode?(): void;
@@ -94,6 +96,8 @@ export class NoteEditor {
   private savedRevision = 0;
   private saveTimer: number | undefined;
   private savePromise: Promise<void> | null = null;
+  /** 待消费的手动保存标记；自动保存飞行期间用户点了保存时置位 */
+  private pendingManual = false;
   private conflicted = false;
   private saveFailed = false;
   private destroyed = false;
@@ -205,7 +209,7 @@ export class NoteEditor {
     let rich: TextEditor;
     let instance: NoteEditor;
     const options = editorOptions(content.content, callbacks, () => instance.markDirty(), () => {
-      void instance.flush();
+      void instance.flush(true);
     });
     options.toolbarHost = chrome?.toolbarHost;
     options.onUploadImage = callbacks.onUploadImage ? (file) => instance.uploadImage(file) : undefined;
@@ -267,7 +271,7 @@ export class NoteEditor {
     attachmentButton.addEventListener('click', () => instance.rich.pickAttachment());
     tocButton.addEventListener('click', () => instance.toggleToc());
     infoButton.addEventListener('click', () => instance.openInfo());
-    saveButton.addEventListener('click', () => void instance.flush());
+    saveButton.addEventListener('click', () => void instance.flush(true));
     historyButton.addEventListener('click', () => callbacks.onHistory?.());
     title.addEventListener('input', () => instance.markDirty());
     for (const [type, button] of typeButtons) {
@@ -356,11 +360,13 @@ export class NoteEditor {
     return true;
   }
 
-  async flush(): Promise<boolean> {
+  /** 保存当前草稿；manual 为真时写入版本历史并递增版本号（用户主动点击保存） */
+  async flush(manual = false): Promise<boolean> {
     if (this.destroyed) return true;
     if (this.switching) return false;
     this.saveFailed = false;
     window.clearTimeout(this.saveTimer);
+    if (manual) this.pendingManual = true;
     if (this.savePromise) await this.savePromise;
     const uploadsReady = await this.rich.waitForUploads();
     if (!uploadsReady) {
@@ -368,6 +374,10 @@ export class NoteEditor {
       this.status.update('error');
       this.callbacks.onError({ code: 'UPLOAD_PENDING', message: '请先完成或重试失败的上传，再保存笔记' });
       return false;
+    }
+    // 手动保存即使正文无改动也要发一次请求，才能在版本历史里留下一条记录。
+    if (manual && !this.conflicted && !this.saveFailed) {
+      await this.saveNow();
     }
     while (this.activeRevision !== this.savedRevision && !this.conflicted && !this.saveFailed) {
       await this.saveNow();
@@ -457,7 +467,7 @@ export class NoteEditor {
 
   private createEditor(type: NoteContentType, initialContent: string): Promise<TextEditor> {
     const options = editorOptions(initialContent, this.callbacks, () => this.markDirty(), () => {
-      void this.flush();
+      void this.flush(true);
     });
     options.toolbarItems = this.toolbarItems;
     options.toolbarIconSize = this.toolbarIconSize;
@@ -641,6 +651,9 @@ export class NoteEditor {
 
   private async saveNow(): Promise<void> {
     if (this.savePromise) return this.savePromise;
+    // 消费手动保存标记：用户在自动保存飞行期间点了保存，也要产生一条版本历史。
+    const manual = this.pendingManual;
+    this.pendingManual = false;
     const revision = this.activeRevision;
     const title = this.titleInput.value;
     const body = this.rich.getContent();
@@ -654,6 +667,7 @@ export class NoteEditor {
           title,
           content: body,
           contentType,
+          manual,
         });
         this.version = saved.version;
         this.content = { ...this.content, ...saved, content: body, content_type: contentType };

@@ -88,16 +88,17 @@ pub async fn history_list(
         .store()
         .with_connection(|conn| db::history_list(conn, &server_pid))
         .map_err(|e| e.to_serializable())?;
-    if !local.is_empty() || server_pid.starts_with("t_") {
+    if server_pid.starts_with("t_") {
         return Ok(local.into_iter().map(summary_from_row).collect());
     }
 
-    // 本地为空且已同步：尝试从服务端拉取摘要，逐条写入本地缓存
+    // 每次都向服务端拉取权威历史并覆盖本地缓存，避免本地旧快照挡住服务端新增的版本；
+    // 拉取失败（离线等）时回落到本地缓存，保证历史面板仍可离线查看。
     let remote = match state.api.history_list(&server_pid).await {
         Ok(rows) => rows,
         Err(error) => {
-            log::warn!("拉取历史摘要失败，返回本地空缓存：{}", error);
-            return Ok(Vec::new());
+            log::warn!("拉取历史摘要失败，返回本地缓存：{}", error);
+            return Ok(local.into_iter().map(summary_from_row).collect());
         }
     };
     let cached = state
@@ -105,6 +106,8 @@ pub async fn history_list(
         .store()
         .with_connection(|conn| {
             db::with_transaction(conn, |tx| {
+                let versions: Vec<i64> = remote.iter().map(|summary| summary.version).collect();
+                db::history_delete_missing(tx, &server_pid, &versions)?;
                 for summary in &remote {
                     db::history_upsert(tx, &server_pid, &row_from_summary(summary))?;
                 }

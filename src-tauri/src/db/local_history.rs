@@ -21,7 +21,8 @@ pub struct HistoryRow {
     pub rendered_html: Option<String>,
 }
 
-/// 按 (note_pid, version) 写入或覆盖历史版本；重复回放同一版本保持幂等
+/// 按 (note_pid, version) 写入或覆盖历史版本；重复回放同一版本保持幂等。
+/// 摘要刷新时 content/rendered_html 为 None，此时保留已缓存的正文不被清空。
 pub fn history_upsert(
     conn: &Connection,
     note_pid: &str,
@@ -35,8 +36,8 @@ pub fn history_upsert(
              title = excluded.title,
              created_by = excluded.created_by,
              created_at = excluded.created_at,
-             content = excluded.content,
-             rendered_html = excluded.rendered_html",
+             content = COALESCE(excluded.content, note_histories.content),
+             rendered_html = COALESCE(excluded.rendered_html, note_histories.rendered_html)",
         params![
             note_pid,
             row.version,
@@ -48,6 +49,34 @@ pub fn history_upsert(
         ],
     )
     .map_err(db_err)?;
+    Ok(())
+}
+
+/// 删除一篇笔记中不在给定版本集合内的历史记录；
+/// 用于服务端历史被裁剪后同步清理本地缓存。
+pub fn history_delete_missing(
+    conn: &Connection,
+    note_pid: &str,
+    keep_versions: &[i64],
+) -> Result<(), ClientError> {
+    let mut stmt = conn
+        .prepare("SELECT version FROM note_histories WHERE note_pid = ?1")
+        .map_err(db_err)?;
+    let versions = stmt
+        .query_map([note_pid], |row| row.get::<_, i64>(0))
+        .map_err(db_err)?
+        .collect::<Result<Vec<i64>, _>>()
+        .map_err(db_err)?;
+    for version in versions {
+        if keep_versions.contains(&version) {
+            continue;
+        }
+        conn.execute(
+            "DELETE FROM note_histories WHERE note_pid = ?1 AND version = ?2",
+            params![note_pid, version],
+        )
+        .map_err(db_err)?;
+    }
     Ok(())
 }
 

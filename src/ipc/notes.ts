@@ -77,6 +77,8 @@ export function noteSaveContent(input: {
   title: string;
   content: string;
   contentType: NoteContentType;
+  /** 是否为用户手动触发的保存；自动保存不写入版本历史 */
+  manual?: boolean;
 }): Promise<Note> {
   return call<Note>('note_save_content', {
     req: {
@@ -85,6 +87,7 @@ export function noteSaveContent(input: {
       title: input.title,
       content: input.content,
       content_type: input.contentType,
+      manual: input.manual ?? false,
     },
   });
 }

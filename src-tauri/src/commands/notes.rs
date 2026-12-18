@@ -53,6 +53,9 @@ pub struct SaveNoteContentRequest {
     #[serde(default)]
     pub content: String,
     pub content_type: String,
+    /// 是否为用户手动触发的保存；自动保存不写入版本历史、也不递增版本号
+    #[serde(default)]
+    pub manual: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -372,10 +375,19 @@ pub async fn note_save_content(
                         .as_ref()
                         .and_then(|op| op.base_version)
                         .unwrap_or(req.base_version);
+                    // 同一待发送的保存会被后续保存合并覆盖。手动保存的标记不能被
+                    // 随后的自动保存抹掉，否则用户点了保存又继续打字，版本历史就丢了。
+                    let existing_manual = existing
+                        .as_ref()
+                        .and_then(|op| serde_json::from_str::<Value>(&op.payload).ok())
+                        .and_then(|value| value.get("manual").and_then(Value::as_bool))
+                        .unwrap_or(false);
+                    let manual = req.manual || existing_manual;
                     let payload = json!({
                         "title": req.title,
                         "content": server_content,
                         "content_type": req.content_type,
+                        "manual": manual,
                     })
                     .to_string();
                     if let Some(existing) = existing {
@@ -402,12 +414,18 @@ pub async fn note_save_content(
                             },
                         )?;
                         log::info!(
-                            "[notes] 保存已入队: {} base_version={}",
+                            "[notes] 保存已入队: {} base_version={} manual={}",
                             pid,
-                            base_version
+                            base_version,
+                            manual
                         );
                     }
-                    base_version + 1
+                    // 手动保存才递增版本号并写入版本历史；自动保存沿用当前版本号。
+                    if manual {
+                        base_version + 1
+                    } else {
+                        base_version
+                    }
                 };
                 note_view(tx, note, Some(optimistic_version))
             })
@@ -639,8 +657,15 @@ fn note_view(
         Some(version) => version,
         None if note.server_pid.is_none() => 1,
         None => db::outbound_latest_open_for(conn, "note_save_content", &note.pid)?
-            .and_then(|op| op.base_version)
-            .map(|base| base + 1)
+            .and_then(|op| {
+                let base = op.base_version?;
+                // 出站负载标记为手动保存时才推高版本号；自动保存沿用当前版本。
+                let manual = serde_json::from_str::<Value>(&op.payload)
+                    .ok()
+                    .and_then(|value| value.get("manual").and_then(Value::as_bool))
+                    .unwrap_or(false);
+                Some(if manual { base + 1 } else { base })
+            })
             .unwrap_or(note.version),
     };
     let tag_pids = db::note_tags_get(conn, &note.pid)?;

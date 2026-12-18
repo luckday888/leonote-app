@@ -347,6 +347,12 @@ async fn execute_rest(client: &ApiClient, op: &OutboundOp) -> Result<Value, Sync
                     .ok_or_else(|| SyncError::Protocol("正文保存 payload 必须是对象".to_string()))?
                     .insert("base_version".to_string(), Value::from(base_version));
             }
+            // manual 标记决定服务端是否写入版本历史；旧队列项缺该字段按自动保存处理。
+            if let Some(object) = body.as_object_mut() {
+                object
+                    .entry("manual".to_string())
+                    .or_insert(Value::Bool(false));
+            }
             Ok(client
                 .put(
                     &format!("{}/content", api::object_path("/notes", pid()?)?),
