@@ -34,6 +34,7 @@ interface FullEditor {
   save(): Promise<boolean>;
   hasUnsavedChanges(): boolean;
   setFolderPid(pid?: string): void;
+  markSaved(): void;
   destroy(): void;
 }
 
@@ -44,7 +45,7 @@ interface FullEditorModule {
     initialTitle: string;
     katexFontPath?: string;
     clientConfig?: MindmapClientConfig;
-    onSave(input: { title: string; folderPid?: string; data: string; thumbnail: string }): Promise<unknown>;
+    onSave(input: { title: string; folderPid?: string; data: string; thumbnail: string; auto?: boolean }): Promise<unknown>;
     onBack?(): void;
     onDestroy?(): void;
   }): FullEditor;
@@ -62,7 +63,6 @@ declare global {
 
 let vendorPromise: Promise<void> | null = null;
 let modulePromise: Promise<FullEditorModule> | null = null;
-let styleUsers = 0;
 
 /** 完整编辑器实例；不再提供简化 SVG 回退。 */
 export class MindmapEditor {
@@ -139,6 +139,8 @@ export class MindmapEditor {
             data: input.data,
             thumbnail: input.thumbnail || detail.thumbnail,
           });
+          // 对齐 Web 端：保存成功后清掉编辑器脏标记，避免后续 flush 误判未保存而反复重试。
+          full?.markSaved();
           detail.pid = saved.pid;
           detail.folder_pid = saved.folder_pid;
           detail.thumbnail = saved.thumbnail;
@@ -152,7 +154,6 @@ export class MindmapEditor {
       return new MindmapEditor(container, full, uploadBridge, downloadBridge, exportBridge, externalBridge);
     } catch (error) {
       full?.destroy();
-      releaseStyles();
       if (window.__leonoteMindmapUpload === uploadBridge) delete window.__leonoteMindmapUpload;
       if (window.__leonoteMindmapDownload === downloadBridge) delete window.__leonoteMindmapDownload;
       if (window.__leonoteMindmapExport === exportBridge) delete window.__leonoteMindmapExport;
@@ -187,7 +188,7 @@ export class MindmapEditor {
     if (this.destroyed) return;
     this.destroyed = true;
     this.full.destroy();
-    releaseStyles();
+    // 导图样式由导图视图统一管理（见 releaseMindmapStyles），编辑器实例不卸载样式。
     if (window.__leonoteMindmapUpload === this.uploadBridge) delete window.__leonoteMindmapUpload;
     if (window.__leonoteMindmapDownload === this.downloadBridge) delete window.__leonoteMindmapDownload;
     if (window.__leonoteMindmapExport === this.exportBridge) delete window.__leonoteMindmapExport;
@@ -248,34 +249,88 @@ function loadFullEditor(): Promise<FullEditorModule> {
   return modulePromise;
 }
 
-async function acquireStyles(): Promise<void> {
-  const resources = [
-    '/vendor/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css',
-    '/vendor/mindmap-styles/app.css',
-    '/vendor/mindmap-styles/workspace.css',
-    // 富文本与公式渲染所需样式：quill 提供节点编辑框样式，katex 提供公式排版
-    '/vendor/quill/2.0.3/quill.snow.min.css',
-    '/vendor/katex/0.16.11/dist/katex.min.css',
-  ];
-  await Promise.all(resources.map((href) => new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLLinkElement>(`link[href="${href}"]`);
+/**
+ * 导图依赖的 vendor 样式：全应用共享，由导图视图统一管理。
+ *
+ * 这些样式里含笔记页/工作台的全局规则（app.css 的全局重置、workspace.css 的
+ * .workspace 网格等），必须在离开导图页时卸载，否则会污染笔记页显示；
+ * 但又不能随单个编辑器实例销毁而卸载——切图时先移除再重新插入会让页面排版突变，
+ * 表现为整页闪烁。因此加载与卸载都放在视图级别，由视图进出来成对调用。
+ */
+const STYLE_RESOURCES = [
+  '/vendor/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css',
+  '/vendor/mindmap-styles/app.css',
+  '/vendor/mindmap-styles/workspace.css',
+  // 富文本与公式渲染所需样式：quill 提供节点编辑框样式，katex 提供公式排版
+  '/vendor/quill/2.0.3/quill.snow.min.css',
+  '/vendor/katex/0.16.11/dist/katex.min.css',
+];
+
+/** 样式加载 Promise 缓存：并发调用共享同一次加载 */
+let stylePromise: Promise<void> | null = null;
+/** 样式使用者计数：同一视图内可能同时存在多个导图编辑器 */
+let styleUsers = 0;
+
+/** 加载单个样式；已存在且加载成功则直接复用 */
+function loadStyle(href: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLLinkElement>(`link[data-mindmap-style="${href}"]`);
     if (existing) {
-      resolve();
-      return;
+      // 已存在的 link 可能是上一轮加载失败的残留，sheet 非空才代表样式可用
+      if (existing.sheet) {
+        resolve();
+        return;
+      }
+      existing.remove();
     }
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
-    link.dataset.mindmapFull = 'true';
+    link.dataset.mindmapStyle = href;
     link.addEventListener('load', () => resolve(), { once: true });
-    link.addEventListener('error', () => reject(new Error(`导图样式加载失败：${href}`)), { once: true });
+    link.addEventListener('error', () => {
+      link.remove();
+      reject(new Error(`导图样式加载失败：${href}`));
+    }, { once: true });
     document.head.appendChild(link);
-  })));
-  styleUsers += 1;
+  });
 }
 
-function releaseStyles(): void {
+/** 加载全部导图样式；失败后允许下次重试 */
+async function acquireStyles(): Promise<void> {
+  if (!stylePromise) {
+    stylePromise = Promise.all(STYLE_RESOURCES.map(loadStyle))
+      .then(() => undefined)
+      .catch((error: unknown) => {
+        stylePromise = null;
+        throw error;
+      });
+  }
+  await stylePromise;
+}
+
+/**
+ * 预加载导图样式：视图初始化时调用，让样式在用户点击导图前就已就位。
+ *
+ * 样式 link 插入 <head> 会触发整页样式重算与重排；若等到打开导图时才插入，
+ * 用户会看到一次明显的全窗口闪动。提前加载后，点击导图不再触发重排。
+ *
+ * 使用者计数同步递增：视图若在加载完成前就被销毁，计数依然配平，样式不会被遗留。
+ */
+export function preloadMindmapStyles(): Promise<void> {
+  styleUsers += 1;
+  return acquireStyles().catch(() => undefined);
+}
+
+/**
+ * 卸载导图样式：离开导图页时调用。
+ *
+ * 这些样式含全局规则，留着会污染笔记页等其它页面；但必须等所有使用者都退出
+ * 才移除，否则同一页面内的多个导图实例会互相影响。
+ */
+export function releaseMindmapStyles(): void {
   styleUsers = Math.max(0, styleUsers - 1);
   if (styleUsers > 0) return;
-  document.querySelectorAll('[data-mindmap-full]').forEach((node) => node.remove());
+  document.querySelectorAll('[data-mindmap-style]').forEach((node) => node.remove());
+  stylePromise = null;
 }

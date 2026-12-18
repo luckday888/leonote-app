@@ -56,6 +56,14 @@ export class NoteListView {
   /** 当前渲染出来的行序，用于 Shift 区间选择 */
   private visiblePids: string[] = [];
   private multiSelect = false;
+  /**
+   * 被用户明确取消勾选的 pid。
+   * 高亮要区分「选区从未选中过」与「选过又被取消」：后者不能因为选区变空
+   * 就把当前打开项的高亮重新点亮，否则那一项看起来取消不掉。
+   */
+  private cancelledPids = new Set<string>();
+  /** 上一次选区内容，用于算出被取消的项 */
+  private lastPickedPids = new Set<string>();
 
   constructor(
     private readonly container: HTMLElement,
@@ -66,7 +74,12 @@ export class NoteListView {
     }, { root: container, rootMargin: '160px' });
     this.selection.onChange(() => {
       this.actions.onSelectionChange?.(this.selection.size());
-      this.syncSelectionStyles();
+      // 记录被取消勾选的项：之前在选区、现在不在的即为被取消
+      for (const pid of this.lastPickedPids) {
+        if (!this.selection.isSelected(pid)) this.cancelledPids.add(pid);
+      }
+      this.lastPickedPids = new Set(this.selection.pids());
+      this.syncHighlightStyles();
     });
     // 右键处理挂在滚动容器上：卡片整行（含标题、摘要、元信息）都能命中，
     // 同时统一阻止 WebView 原生菜单，避免出现与业务无关的空白菜单。
@@ -112,11 +125,20 @@ export class NoteListView {
 
   setSelected(pid: string | null): void {
     this.selectedPid = pid;
-    for (const card of this.container.querySelectorAll<HTMLElement>('[data-note-pid]')) {
-      const selected = card.dataset.notePid === pid;
-      card.classList.toggle('is-selected', selected);
-      card.setAttribute('aria-selected', String(selected));
-    }
+    // 单选高亮与多选高亮互斥：清掉全部多选高亮，避免出现同时选中多个项目。
+    this.syncHighlightStyles();
+  }
+
+  /**
+   * 打开某个笔记时调用：把它设为当前项并纳入选区。
+   * 单选高亮由选区决定，纳入选区后用户 Ctrl 取消勾选才能把高亮一起去掉。
+   */
+  selectInSelection(pid: string): void {
+    this.selectedPid = pid;
+    // 重新纳入选区即视为重新选中，取消「已被取消」的记录
+    this.cancelledPids.delete(pid);
+    if (!this.selection.isSelected(pid)) this.selection.selectOnly(pid);
+    this.syncHighlightStyles();
   }
 
   setViewMode(mode: NoteListViewMode): void {
@@ -127,10 +149,13 @@ export class NoteListView {
     this.render();
   }
 
-  /** 进入或退出多选模式 */
+  /**
+   * 进入或退出多选模式。
+   * 退出时若选区只剩一项则保留它作为单选落点，避免高亮跳回别处。
+   */
   setMultiSelect(on: boolean): void {
     this.multiSelect = on;
-    if (!on) this.selection.clear();
+    if (!on && this.selection.size() !== 1) this.selection.clear();
     this.render();
   }
 
@@ -171,14 +196,26 @@ export class NoteListView {
     return this.notes.filter((item) => pids.has(item.pid));
   }
 
-  /** 只更新卡片的选中样式，避免整列重绘打断键盘菜单锚点 */
-  private syncSelectionStyles(): void {
-    // 选区多于一项时才用多选高亮；单项时由导航焦点样式 is-selected 表达，避免两种高亮叠加
+  /**
+   * 同步卡片高亮：单选（is-selected）与多选（is-multi-selected）互斥。
+   * 高亮一律跟随选区：选区正好一项时高亮它（多选切回单选的落点）；
+   * 选区为空时用当前打开项，但它若被明确取消过就不再点亮。
+   */
+  private syncHighlightStyles(): void {
     const multiple = this.selection.size() > 1;
+    const single = this.selection.size() === 1 ? this.selection.pids()[0] : null;
     for (const card of Array.from(this.container.querySelectorAll<HTMLElement>('[data-note-pid]'))) {
       const pid = card.dataset.notePid ?? '';
       const picked = this.selection.isSelected(pid);
-      card.classList.toggle('is-multi-selected', picked && multiple);
+      const active = single !== null
+        ? single === pid
+        : (this.selection.size() === 0
+          && pid === this.selectedPid
+          && !this.cancelledPids.has(pid));
+      card.classList.toggle('active', active);
+      card.classList.toggle('is-selected', active);
+      card.setAttribute('aria-selected', String(active));
+      card.classList.toggle('is-multi-selected', picked && multiple && !active);
       const box = card.querySelector<HTMLInputElement>('.multi-select-checkbox');
       if (box) box.checked = picked;
     }
@@ -253,6 +290,8 @@ export class NoteListView {
       this.sentinel = null;
     }
     this.container.scrollTop = scrollTop;
+    // 渲染后统一同步高亮，保证单选与多选状态互斥且与选区一致。
+    this.syncHighlightStyles();
   }
 
   /** 笔记行菜单项：优先由调用方提供，否则回退到基础操作集 */
@@ -271,10 +310,11 @@ export class NoteListView {
 
   private renderNote(note: Note): HTMLElement {
     const active = note.pid === this.selectedPid;
-    const multiSelected = this.selection.isSelected(note.pid) && this.selection.size() > 1;
+    // 多选高亮与单选高亮互斥，避免同一张卡片同时呈现两种选中态。
+    const multiSelected = this.selection.isSelected(note.pid) && this.selection.size() > 1 && !active;
     const wrap = el('div', { class: `note-card-wrap${active ? ' active' : ''}` });
     const card = el('button', {
-      class: `note-card${active ? ' active' : ''}${multiSelected ? ' is-multi-selected' : ''}${this.viewMode === 'list' ? ' is-compact' : ''}`,
+      class: `note-card${active ? ' active is-selected' : ''}${multiSelected ? ' is-multi-selected' : ''}${this.viewMode === 'list' ? ' is-compact' : ''}`,
       type: 'button',
       'aria-pressed': String(active),
       'aria-haspopup': 'menu',
@@ -359,6 +399,8 @@ export class NoteListView {
         if (plain && !this.multiSelect) select();
         return;
       }
+      // 普通点击即单选：清掉多选选区，避免残留的多选高亮与单选高亮同时出现。
+      this.selection.selectOnly(note.pid);
       select();
     });
     card.addEventListener('keydown', (event) => {
@@ -372,6 +414,8 @@ export class NoteListView {
           });
           return;
         }
+        // 普通激活即单选：清掉多选选区，避免残留的多选高亮与单选高亮同时出现。
+        this.selection.selectOnly(note.pid);
         select();
       }
       if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {

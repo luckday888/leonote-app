@@ -1144,7 +1144,8 @@ export function renderWorkspace(
       }
       activeEditor = editor;
       activeNotePid = note.pid;
-      noteList.setSelected(note.pid);
+      // 打开的笔记纳入选区：单选高亮由选区决定，Ctrl 取消勾选才能把高亮一起去掉。
+      noteList.selectInSelection(note.pid);
     } catch (err) {
       if (sequence === editorSequence) {
         renderEditorPlaceholder();

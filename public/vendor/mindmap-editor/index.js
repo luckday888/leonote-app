@@ -950,7 +950,13 @@ export function createMindmapEditor(opts) {
 
   // ---------- 保存状态 ----------
 
+  // resize 只调整画布布局，不改变导图数据；但库在 resize 后会派发 data_change，
+  // 若照单标脏，打开导图就会被判定为「有改动」→ 自动保存一次 → 列表刷新，
+  // 用户看到中栏闪一下。布局调整期间抑制标脏，避免这类假变更。
+  let suppressDirty = false;
+
   function markDirty() {
+    if (suppressDirty) return;
     dirty = true;
     changeSeq++;
     saveDot.classList.remove('is-saved');
@@ -959,6 +965,17 @@ export function createMindmapEditor(opts) {
     saveText.textContent = '未保存';
     saveBtn.classList.remove('is-saved');
     scheduleAutosave();
+  }
+
+  // 调整画布尺寸的统一入口：resize 期间抑制脏标记，避免布局调整被当成内容变更。
+  function safeResize() {
+    if (!mindMap || typeof mindMap.resize !== 'function') return;
+    suppressDirty = true;
+    try {
+      mindMap.resize();
+    } finally {
+      suppressDirty = false;
+    }
   }
 
   // 调度一次防抖自动保存
@@ -1191,7 +1208,7 @@ export function createMindmapEditor(opts) {
     setTimeout(() => {
       if (!mindMap || typeof mindMap.resize !== 'function') return;
       if (!canvas.offsetWidth || !canvas.offsetHeight) return;
-      mindMap.resize();
+      safeResize();
     }, 80);
   }
 
@@ -1270,7 +1287,7 @@ export function createMindmapEditor(opts) {
     requestAnimationFrame(() => {
       if (destroyed || !mindMap) return;
       if (!canvas.offsetWidth || !canvas.offsetHeight) return;
-      mindMap.resize();
+      safeResize();
     });
   }
 
@@ -1532,7 +1549,7 @@ export function createMindmapEditor(opts) {
       mindMap.setMode('edit');
       // 容器隐藏时尺寸为 0，此时 resize 会让库测量到零宽高并抛错。
       if (canvas.offsetWidth && canvas.offsetHeight && typeof mindMap.resize === 'function') {
-        mindMap.resize();
+        safeResize();
       }
     }
   }
@@ -1714,7 +1731,7 @@ export function createMindmapEditor(opts) {
         // 容器隐藏时尺寸为 0，此时调用 resize 会让库测量到零宽高并抛错；
         // 隐藏期间无需调整，等重新显示时 ResizeObserver 会再次触发。
         if (!canvas.offsetWidth || !canvas.offsetHeight) return;
-        mindMap.resize();
+        safeResize();
         syncScrollbarWrapSize();
       });
       resizeObserver.observe(canvas);

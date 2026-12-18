@@ -29,7 +29,7 @@ import {
   type MindmapDetail,
   type MindmapFolder,
 } from '../ipc/mindmaps';
-import { MindmapEditor } from '../components/mindmap-editor';
+import { MindmapEditor, preloadMindmapStyles, releaseMindmapStyles } from '../components/mindmap-editor';
 import {
   exportMindmapDataUrl,
   MINDMAP_EXPORT_FORMATS,
@@ -755,6 +755,8 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
   function renderMindmapList(): void {
     clear(listBody);
     listSelection.reset();
+    // 当前打开的导图作为单项高亮；多选时改用多选高亮。
+    listSelection.setActive(activePid);
     const view = el('section', { class: 'mindmap-view', 'aria-label': '思维导图列表' });
     const items = el('div', { class: 'mindmap-items', 'aria-live': 'polite' });
     if (mindmaps.length === 0) {
@@ -802,7 +804,10 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
         const plain = listSelection.handleClick(mindmap.pid, {
           ctrl: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey,
         });
-        if (plain) void openMindmap(mindmap.pid);
+        if (plain) {
+          // 普通点击即打开；打开后由 openMindmap 统一设置 active 高亮。
+          void openMindmap(mindmap.pid);
+        }
       });
       card.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -819,6 +824,23 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
     }
     view.appendChild(items);
     listBody.appendChild(view);
+    // DOM 重建后重新同步高亮，避免滚轮/重绘导致已选状态丢失。
+    listSelection.sync();
+  }
+
+  /**
+   * 局部更新中栏某张导图卡片的标题与时间。
+   * 保存后只改这一张卡片，不整栏重建——整栏重建会让列表闪一下。
+   */
+  function updateMindmapCard(pid: string, title: string, updatedAt?: string): void {
+    const card = listBody.querySelector<HTMLElement>(`[data-tree-pid="${pid}"]`);
+    if (!card) return;
+    const titleEl = card.querySelector('.mindmap-card-title');
+    if (titleEl) titleEl.textContent = title || '无标题';
+    if (updatedAt) {
+      const timeEl = card.querySelector('.mindmap-time');
+      if (timeEl) timeEl.textContent = formatTime(updatedAt);
+    }
   }
 
   function selectedMindmaps(): Mindmap[] {
@@ -1181,7 +1203,8 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
     if (sequence !== editorSequence || destroyed) return;
     activeEditor = null;
     activeDetail = null;
-    activePid = null;
+    // 中栏高亮延迟到编辑器成功创建后再重绘，加载失败时不改动中栏，
+    // 避免「点击即高亮 → 失败后取消高亮」的两次重建导致中栏闪烁。
     clear(editorPane);
     editorPane.appendChild(el('p', { class: 'mindmaps-muted' }, '导图加载中…'));
     try {
@@ -1193,10 +1216,12 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
         onSave: async (input) => {
           const previousFolderPid = detail.folder_pid;
           const saved = await mindmapSave(input);
-          if (activePid === pid || activePid === detail.pid) activePid = saved.pid;
+          // 服务端返回的 pid 为空时保留原 pid，避免选中态被清掉。
+          if ((activePid === pid || activePid === detail.pid) && saved.pid) activePid = saved.pid;
           if (selectedFolderPid === previousFolderPid) selectedFolderPid = saved.folder_pid ?? '';
-          window.clearTimeout(syncTimer);
-          syncTimer = window.setTimeout(() => void refreshMindmaps(), 300);
+          // 只局部更新这张卡片的标题与时间，不整栏重建中栏（重建会让列表闪一下）。
+          // 用点击时的 pid 定位卡片：刚创建尚未换绑的导图卡片上仍是临时 pid。
+          updateMindmapCard(pid, input.title, saved.updated_at);
           return saved;
         },
         onError: showError,
@@ -1220,9 +1245,14 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
       activeEditor = editor;
       activeDetail = detail;
       activePid = detail.pid;
-      renderMindmapList();
+      // 只更新中栏高亮，不重建列表 DOM，避免每次打开导图都整栏闪烁。
+      // 用点击时的 pid 定位卡片：刚创建尚未换绑的导图卡片上仍是临时 pid，
+      // 用换绑后的真实 pid 匹配不到会丢失高亮。
+      listSelection.setActive(pid);
     } catch (error) {
       if (sequence === editorSequence) {
+        // 加载失败：不重新渲染中栏（保持加载前的高亮状态），仅在编辑区展示错误，
+        // 避免中栏闪烁重新加载。
         renderPlaceholder(error);
         showError(error);
       }
@@ -1302,6 +1332,10 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
   }, showError);
 
   renderPlaceholder();
+  // 提前加载导图样式：样式 link 插入 <head> 会触发整页重排，
+  // 等到用户点击导图才加载会让整窗闪一下，视图初始化时先备好。
+  // 这些样式含全局规则，离开导图页时必须卸载，否则会污染笔记页显示。
+  void preloadMindmapStyles();
   // 恢复本模块上次记住的写作模式；页面未选中导图时会静默关闭
   topbar.restoreWritingMode();
   void (async () => {
@@ -1316,6 +1350,8 @@ export function renderMindmaps(root: HTMLElement, options: MindmapsViewOptions =
     window.clearTimeout(syncTimer);
     window.removeEventListener('beforeunload', beforeUnload);
     unsubscribeSync();
+    // 导图样式含全局规则，离开导图页时卸载，避免污染笔记页等其它页面。
+    releaseMindmapStyles();
     document.body.classList.remove('left-multi-select', 'list-multi-select');
     for (const dropdown of moreDropdowns) dropdown.destroy();
     moreDropdowns.length = 0;
@@ -1430,6 +1466,8 @@ body.list-multi-select .mindmaps-shell .mindmap-card .multi-select-checkbox{disp
 .mindmaps-shell .mindmap-items{display:flex;flex-direction:column;gap:8px}
 .mindmaps-shell .mindmap-card{display:block;width:100%;padding:10px 11px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface);color:inherit;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
 .mindmaps-shell .mindmap-card:hover{border-color:var(--border-strong);box-shadow:var(--shadow-xs)}
+.mindmaps-shell .mindmap-card.is-selected{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 2px 0 0 var(--accent)}
+.mindmaps-shell .mindmap-card.is-selected .mindmap-card-title{color:var(--accent)}
 .mindmaps-shell .mindmap-card.is-multi-selected{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .mindmaps-shell .mindmap-card.is-multi-selected .mindmap-card-title{color:var(--accent)}
 .mindmaps-shell .mindmap-card-thumb{position:relative;width:100%;height:96px;margin-bottom:8px;border-radius:var(--radius-sm);overflow:hidden;background:var(--bg-subtle)}

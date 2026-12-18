@@ -68,15 +68,22 @@ async function acquireStyles(katexFontPath: string): Promise<void> {
 }
 
 function addStyleOnce(href: string): Promise<void> {
-  const existing = document.querySelector<HTMLLinkElement>(`link[href="${href}"]`);
-  if (existing) return Promise.resolve();
+  const existing = document.querySelector<HTMLLinkElement>(`link[data-share-mindmap-style="${href}"]`);
+  if (existing) {
+    // 已存在的 link 可能是上一轮加载失败的残留，sheet 非空才代表样式可用
+    if (existing.sheet) return Promise.resolve();
+    existing.remove();
+  }
   return new Promise<void>((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
-    link.dataset.shareMindmap = 'true';
+    link.dataset.shareMindmapStyle = href;
     link.addEventListener('load', () => resolve(), { once: true });
-    link.addEventListener('error', () => reject(new Error(`导图样式加载失败：${href}`)), { once: true });
+    link.addEventListener('error', () => {
+      link.remove();
+      reject(new Error(`导图样式加载失败：${href}`));
+    }, { once: true });
     document.head.appendChild(link);
   });
 }
@@ -133,5 +140,8 @@ export async function renderShareMindmap(
       // 画布已被宿主移除时忽略销毁异常。
     }
     canvas.remove();
+    // 这些样式含全局规则（app.css 的全局重置、workspace.css 的 .workspace 网格等），
+    // 离开分享页必须卸载，否则会污染笔记页等其它页面。
+    document.querySelectorAll('[data-share-mindmap-style]').forEach((node) => node.remove());
   };
 }
