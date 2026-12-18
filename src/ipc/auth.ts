@@ -22,6 +22,8 @@ export interface RegisterParams {
   username: string;
   password: string;
   confirm_clear?: boolean;
+  /** 本机稳定设备 ID；同一台设备注册登录始终复用 */
+  device_id?: string;
 }
 
 /** 验证码数据 */

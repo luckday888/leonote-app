@@ -15,6 +15,7 @@ import {
   type CaptchaData,
 } from '../ipc/auth';
 import { errorText } from '../core/messages';
+import { deviceId } from '../core/device-id';
 import { el, clear } from '../core/dom';
 import { setTheme } from '../core/theme';
 import { openConfirm } from '../components/modal';
@@ -382,6 +383,8 @@ function loginForm(onGoForgot: () => void): HTMLElement {
           totp_code: twoFactor && !usesRecoveryCode ? twoFactor : undefined,
           recovery_code: usesRecoveryCode ? twoFactor : undefined,
           confirm_clear: confirmClear,
+          // 带上本机稳定设备 ID，服务端据此把同一台设备的登录归为一条记录。
+          device_id: deviceId(),
         });
         setSession(session);
       } catch (ex) {
@@ -461,6 +464,8 @@ function registerForm(): HTMLElement {
           username: username.value.trim(),
           password: password.value,
           confirm_clear: confirmClear,
+          // 带上本机稳定设备 ID，服务端据此把同一台设备的登录归为一条记录。
+          device_id: deviceId(),
         });
         setSession(session);
       } catch (ex) {

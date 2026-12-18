@@ -85,6 +85,9 @@ pub struct RegisterRequest {
     pub password: String,
     #[serde(default)]
     pub confirm_clear: bool,
+    /// 本机稳定设备 ID；同一台设备注册登录始终复用
+    #[serde(default)]
+    pub device_id: Option<String>,
 }
 
 /// 找回密码请求 DTO
@@ -422,6 +425,7 @@ pub async fn register(
         "email": email,
         "username": username,
         "password": req.password,
+        "device_id": req.device_id,
     });
 
     // 注册按 ASD 可带 ?grant_type=token；post_public 拼查询串由 URL 构造
@@ -884,7 +888,7 @@ mod tests {
     #[test]
     fn server_url_allows_http_on_private_net() {
         assert!(validate_server_url("http://localhost:8080").is_ok());
-        assert!(validate_server_url("http://192.168.1.10").is_ok());
+        assert!(validate_server_url("http://192.168.2.210").is_ok());
         assert!(validate_server_url("http://10.0.0.1").is_ok());
         assert!(validate_server_url("http://172.16.5.4").is_ok());
         // 非私网 http 拒绝
