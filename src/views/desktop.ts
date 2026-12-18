@@ -9,7 +9,7 @@ import { helpTip } from '../components/help-tip';
 import { openConflictDialog } from '../components/conflict-dialog';
 import { icon } from '../components/icons';
 import { navigate } from '../router';
-import { conflictsList, syncNow, syncStatus, type Conflict } from '../ipc/sync';
+import { conflictsList, syncNow, syncStatus, syncGetSettings, syncSetAuto, type Conflict } from '../ipc/sync';
 import { noteContentGet, noteCreate, noteSaveContent, notesList } from '../ipc/notes';
 import {
   desktopGetSettings,
@@ -103,7 +103,33 @@ export function renderDesktop(root: HTMLElement, options: DesktopViewOptions = {
   cloudRow.append(cloudIcon, cloudMain, conflictButton);
 
   syncList.append(localRow, cloudRow);
+
+  // 自动同步设置：默认关闭，本地优先；开启后按间隔周期同步
+  const autoSyncRow = el('div', { class: 'sync-auto-row' });
+  const autoSyncSwitch = switchRow(
+    '自动同步',
+    '默认关闭。开启后仅按下方间隔周期同步，编辑操作本身不会立即上传。',
+    false,
+  );
+  const intervalRow = el('div', { class: 'sync-auto-interval' });
+  intervalRow.append(
+    el('label', { for: 'sync-auto-interval-input' }, '自动同步间隔（秒）'),
+    el('input', {
+      id: 'sync-auto-interval-input',
+      class: 'sync-auto-interval-input',
+      type: 'number',
+      min: '30',
+      max: '86400',
+      step: '30',
+      value: '300',
+      'aria-label': '自动同步间隔（秒）',
+    }) as HTMLInputElement,
+  );
+  intervalRow.style.display = 'none';
+  autoSyncRow.append(autoSyncSwitch.row, intervalRow);
+
   syncBody.appendChild(syncList);
+  syncBody.appendChild(autoSyncRow);
   syncCard.append(syncHead, syncBody);
   content.appendChild(syncCard);
 
@@ -177,6 +203,40 @@ export function renderDesktop(root: HTMLElement, options: DesktopViewOptions = {
       showError(error);
     }
   };
+
+  // 读取并回填自动同步设置；开关变化即时持久化，间隔变化失焦后持久化。
+  const intervalInput = document.getElementById('sync-auto-interval-input') as HTMLInputElement | null;
+  void syncGetSettings()
+    .then((settings) => {
+      if (destroyed) return;
+      autoSyncSwitch.input.checked = settings.auto_sync_enabled;
+      if (intervalInput) intervalInput.value = String(settings.auto_sync_interval_seconds);
+      intervalRow.style.display = settings.auto_sync_enabled ? '' : 'none';
+    })
+    .catch(showError);
+
+  const applyAutoSync = (): void => {
+    const enabled = autoSyncSwitch.input.checked;
+    const interval = intervalInput ? Math.min(86_400, Math.max(30, Number(intervalInput.value) || 300)) : 300;
+    void syncSetAuto(enabled, interval)
+      .then((next) => {
+        if (destroyed) return;
+        autoSyncSwitch.input.checked = next.auto_sync_enabled;
+        if (intervalInput) intervalInput.value = String(next.auto_sync_interval_seconds);
+        intervalRow.style.display = next.auto_sync_enabled ? '' : 'none';
+        toast('自动同步设置已保存', 'success');
+      })
+      .catch(showError);
+  };
+
+  autoSyncSwitch.input.addEventListener('change', () => {
+    intervalRow.style.display = autoSyncSwitch.input.checked ? '' : 'none';
+    applyAutoSync();
+  });
+
+  intervalInput?.addEventListener('change', () => {
+    applyAutoSync();
+  });
 
   syncButton.addEventListener('click', () => {
     syncButton.disabled = true;

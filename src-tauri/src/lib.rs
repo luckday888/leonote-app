@@ -166,6 +166,8 @@ pub fn run() {
             commands::export::export_tasks_download,
             commands::sync::sync_status,
             commands::sync::sync_now,
+            commands::sync::sync_get_settings,
+            commands::sync::sync_set_auto,
             commands::sync::conflicts_list,
             commands::sync::conflict_resolve,
             commands::sync::search_local,
@@ -247,21 +249,36 @@ pub fn run() {
             }
             let background = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                // 本地优先：默认不自动同步。仅当用户在设置中开启自动同步后，
+                // 才按配置的间隔周期执行同步；否则本循环只空转等待。
                 loop {
-                    let delay = {
+                    let (enabled, interval_secs) = {
                         let state = background.state::<crate::state::AppState>();
-                        state
-                            .sync
-                            .next_retry()
-                            .await
-                            .unwrap_or_else(|| std::time::Duration::from_secs(300))
+                        let settings = match crate::commands::sync::read_sync_settings(&state).await
+                        {
+                            Ok(s) => s,
+                            Err(_) => crate::commands::sync::SyncSettings {
+                                auto_sync_enabled: false,
+                                auto_sync_interval_seconds: 300,
+                            },
+                        };
+                        (
+                            settings.auto_sync_enabled,
+                            settings.auto_sync_interval_seconds.clamp(30, 86_400) as u64,
+                        )
+                    };
+                    let delay = if enabled {
+                        std::time::Duration::from_secs(interval_secs)
+                    } else {
+                        // 未开启时仅周期性复查设置，避免忙等；此处等待 60s 后重新读取开关。
+                        std::time::Duration::from_secs(60)
                     };
                     tokio::time::sleep(delay).await;
                     let authenticated = {
                         let state = background.state::<crate::state::AppState>();
                         state.api.has_access_token().await
                     };
-                    if authenticated {
+                    if enabled && authenticated {
                         if let Err(error) = crate::commands::sync::run_sync(&background).await {
                             log::warn!("定时同步失败：{}", error.message);
                         }

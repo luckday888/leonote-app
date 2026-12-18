@@ -18,6 +18,7 @@ import { notebookTree } from './ipc/notebooks';
 import { desktopOpenShare } from './ipc/desktop';
 import { syncNow } from './ipc/sync';
 import { onDesktopEvent } from './core/desktop-events';
+import type { NotifyPayload } from './core/desktop-events';
 import { requestDesktopNewNote } from './core/workspace-actions';
 import { toast } from './components/toast';
 import { errorText } from './core/messages';
@@ -286,6 +287,13 @@ export function initRouter(session: SessionInfo): void {
   onDesktopEvent('app://shortcut', openNewNote, showDesktopError);
   onDesktopEvent('app://sync-now', () => {
     void syncNow().catch(showDesktopError);
+  }, showDesktopError);
+  // 后端同步通知改为右下角 toast（自动消失，不再走系统原生通知、不再挡顶栏）。
+  onDesktopEvent('app://notify', (payload) => {
+    const note = payload as NotifyPayload;
+    const kind: 'success' | 'error' | 'info' =
+      note.kind === 'error' ? 'error' : note.kind === 'success' ? 'success' : 'info';
+    toast(`${note.title}：${note.body}`, kind);
   }, showDesktopError);
   onDesktopEvent('app://deep-link', (payload) => {
     if (typeof payload !== 'string') return;

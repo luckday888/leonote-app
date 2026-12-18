@@ -66,6 +66,22 @@ export function syncNow(): Promise<SyncStatus> {
   return call('sync_now');
 }
 
+/** 同步设置：是否自动同步与自动同步间隔（秒） */
+export interface SyncSettings {
+  auto_sync_enabled: boolean;
+  auto_sync_interval_seconds: number;
+}
+
+export function syncGetSettings(): Promise<SyncSettings> {
+  return call('sync_get_settings');
+}
+
+export function syncSetAuto(autoSyncEnabled: boolean, autoSyncIntervalSeconds: number): Promise<SyncSettings> {
+  return call('sync_set_auto', {
+    req: { auto_sync_enabled: autoSyncEnabled, auto_sync_interval_seconds: autoSyncIntervalSeconds },
+  });
+}
+
 export function conflictsList(): Promise<Conflict[]> {
   return call('conflicts_list');
 }

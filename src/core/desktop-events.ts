@@ -2,7 +2,14 @@
 
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-export type DesktopEventName = 'app://new-note' | 'app://sync-now' | 'app://shortcut' | 'app://deep-link';
+export type DesktopEventName = 'app://new-note' | 'app://sync-now' | 'app://shortcut' | 'app://deep-link' | 'app://notify';
+
+/** app://notify 轻提示载荷：kind 取 success / info / warning / error */
+export interface NotifyPayload {
+  kind: 'success' | 'info' | 'warning' | 'error';
+  title: string;
+  body: string;
+}
 
 export function onDesktopEvent(
   name: DesktopEventName,

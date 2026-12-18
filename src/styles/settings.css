@@ -797,42 +797,224 @@
   margin-top: var(--space-3);
 }
 
-.totp-qr {
+/* ---- 双重验证面板（账号设置内联五态流程） ----
+   结构对齐 Web 端 totp-settings.js（图标介绍 / 居中两步绑定 / 恢复码网格 /
+   成功提示条），配色沿用客户端既有色板（--accent / --success / --danger）。 */
+
+.account-page .totp-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+/* 未启用态：图标 + 标题 + 说明 */
+.account-page .totp-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.account-page .totp-intro-icon {
+  flex: none;
+  color: var(--accent);
+}
+.account-page .totp-intro-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.account-page .totp-intro-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.account-page .totp-intro-desc {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+/* 提示条（对应 Web 端 alert） */
+.account-page .totp-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.account-page .totp-alert-title {
   display: block;
-  max-width: 280px;
-  padding: var(--space-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.account-page .totp-alert-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.account-page .totp-alert-success {
+  color: var(--success);
+  border-color: var(--accent-border);
+  background: var(--success-soft);
+}
+.account-page .totp-alert-success .totp-alert-desc { color: var(--text-secondary); }
+.account-page .totp-alert-warning {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.account-page .totp-alert-warning .totp-alert-desc { color: var(--text-secondary); }
+.account-page .totp-alert-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.account-page .totp-alert-danger .totp-alert-desc { color: var(--text-secondary); }
+.account-page .totp-alert-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--success);
+}
+
+/* 操作按钮 */
+.account-page .totp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.account-page .totp-actions-center {
+  justify-content: center;
+  margin-top: 4px;
+}
+.account-page .totp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.account-page .totp-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+.account-page .totp-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+/* 绑定流程 */
+.account-page .totp-step-text {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+.account-page .totp-step-text-gap { margin-top: 8px; }
+.account-page .totp-muted {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.account-page .totp-qr {
+  display: block;
+  /* 二维码 canvas 带内联 width（min(100%, 280px)），此处需覆盖内联样式才能固定显示尺寸 */
+  width: 240px !important;
+  max-width: 100%;
+  flex: none;
+  padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: #fff;
 }
-
-.totp-secret {
+.account-page .totp-secret-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.account-page .totp-secret-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
 }
-
-.totp-secret code {
+.account-page .totp-secret-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
   user-select: text;
+  -webkit-user-select: text;
   font-family: var(--font-mono);
   font-size: 15px;
 }
+.account-page .totp-copy-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.account-page .totp-copy-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 
-.totp-recovery-grid {
+/* 输入框 */
+.account-page .totp-flow .totp-code-input {
+  width: 240px;
+  max-width: 100%;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  letter-spacing: .18em;
+}
+.account-page .totp-code-input[aria-invalid="true"] { border-color: var(--danger); }
+.account-page .totp-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 440px;
+}
+.account-page .totp-field-error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--danger);
+}
+
+/* 恢复码网格 */
+.account-page .totp-recovery-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  max-width: 620px;
-  padding: var(--space-4);
+  gap: 8px;
+  width: 100%;
+  max-width: 460px;
+  padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-subtle);
 }
-
-.totp-recovery-grid code {
-  font-family: var(--font-mono);
+.account-page .totp-recovery-code {
+  display: inline-block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
   user-select: text;
+  -webkit-user-select: text;
+  font-family: var(--font-mono);
+  font-size: 13px;
 }
 
 .device-list {
@@ -972,9 +1154,14 @@
     flex-direction: column;
   }
 
-  .totp-recovery-grid,
+  .account-page .totp-recovery-grid,
   .preferences-field {
     grid-template-columns: 1fr;
+  }
+
+  .account-page .totp-flow .totp-code-input {
+    width: 100%;
+    max-width: none;
   }
 }
 
@@ -1418,6 +1605,14 @@
   gap: 6px;
 }
 .account-page .adm-field-ctrl .inp { max-width: 440px; }
+/* 与同块输入框等宽的主操作按钮（如「修改密码」） */
+.account-page .adm-field-wide-btn {
+  width: 100%;
+  max-width: 440px;
+  height: 38px;
+  min-height: 38px;
+  box-sizing: border-box;
+}
 .account-page .frow-inline {
   display: flex;
   gap: 8px;
@@ -1697,5 +1892,40 @@
 .desktop-update-notes {
   max-width: 460px;
   white-space: pre-wrap;
+}
+
+/* 自动同步设置：开关行 + 间隔输入 */
+.sync-auto-row {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.sync-auto-interval {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.sync-auto-interval label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.sync-auto-interval-input {
+  width: 120px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-auto-interval-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 

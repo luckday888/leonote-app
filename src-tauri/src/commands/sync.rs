@@ -46,6 +46,12 @@ pub struct ConflictResolveRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct SyncSetAutoRequest {
+    pub auto_sync_enabled: bool,
+    pub auto_sync_interval_seconds: i64,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct SearchLocalRequest {
     pub query: String,
     #[serde(default = "default_search_type")]
@@ -109,15 +115,72 @@ pub async fn sync_now(app: AppHandle) -> Result<SyncStatus, SerializableError> {
     run_sync(&app).await
 }
 
-/// 本地写操作提交后唤醒同步；引擎单锁会合并串行执行，不阻塞 IPC 返回
-pub fn wake_sync(app: &AppHandle) {
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(error) = run_sync(&app).await {
-            log::warn!("后台同步失败：{}", error.message);
-        }
-    });
+// 自动同步的本地设置键与默认值：默认关闭自动同步，间隔默认 300 秒。
+const AUTO_SYNC_ENABLED_KEY: &str = "sync.auto_enabled";
+const AUTO_SYNC_INTERVAL_KEY: &str = "sync.auto_interval_seconds";
+const AUTO_SYNC_DEFAULT_INTERVAL: i64 = 300;
+
+/// 同步设置：是否开启自动同步，以及自动同步间隔（秒）。默认关闭。
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncSettings {
+    pub auto_sync_enabled: bool,
+    pub auto_sync_interval_seconds: i64,
 }
+
+/// 读取本地同步设置；缺省时为默认值（关闭自动同步）。
+#[tauri::command]
+pub async fn sync_get_settings(state: State<'_, AppState>) -> Result<SyncSettings, SerializableError> {
+    read_sync_settings(&state).await
+}
+
+/// 更新自动同步设置并持久化到本地 meta。
+#[tauri::command]
+pub async fn sync_set_auto(
+    state: State<'_, AppState>,
+    req: SyncSetAutoRequest,
+) -> Result<SyncSettings, SerializableError> {
+    let interval = req.auto_sync_interval_seconds.clamp(30, 86_400);
+    state
+        .sync
+        .store()
+        .with_connection(|conn| {
+            crate::db::meta_set(
+                conn,
+                AUTO_SYNC_ENABLED_KEY,
+                if req.auto_sync_enabled { "true" } else { "false" },
+            )?;
+            crate::db::meta_set(conn, AUTO_SYNC_INTERVAL_KEY, &interval.to_string())
+        })
+        .map_err(|error| error.to_serializable())?;
+    read_sync_settings(&state).await
+}
+
+pub async fn read_sync_settings(state: &AppState) -> Result<SyncSettings, SerializableError> {
+    let (enabled, interval) = state
+        .sync
+        .store()
+        .with_connection(|conn| {
+            Ok((
+                crate::db::meta_get(conn, AUTO_SYNC_ENABLED_KEY)?,
+                crate::db::meta_get(conn, AUTO_SYNC_INTERVAL_KEY)?,
+            ))
+        })
+        .map_err(|error| error.to_serializable())?;
+    Ok(SyncSettings {
+        auto_sync_enabled: enabled.as_deref().map_or(false, |v| v != "false" && v != "0"),
+        auto_sync_interval_seconds: interval
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(AUTO_SYNC_DEFAULT_INTERVAL),
+    })
+}
+
+/// 本地写操作后的自动同步入口。
+///
+/// 产品策略改为「本地优先」：本地写操作只落库与入出站队列，不主动上传。
+/// 同步仅在下述时机触发：打开应用登录后一次、用户手动点顶栏同步、
+/// 以及用户在设置中开启自动同步并配置间隔后由主控定时器触发。
+/// 因此此处不再唤醒同步，保留函数签名以免改动全部调用点。
+pub fn wake_sync(_app: &AppHandle) {}
 
 /// 手动同步和后台调度共用的单轮入口；离线是状态而不是需要打断用户的 IPC 异常
 pub async fn run_sync(app: &AppHandle) -> Result<SyncStatus, SerializableError> {
@@ -155,14 +218,15 @@ pub async fn run_sync(app: &AppHandle) -> Result<SyncStatus, SerializableError> 
                 .with_connection(|conn| Ok(db::pending_uploads_list_retryable(conn)?.len()))
                 .map_err(|error: ClientError| error.to_serializable())?;
             if uploads_after < uploads_before {
-                crate::shell::desktop::notify(
+                emit_notify(
                     app,
+                    "info",
                     "附件上传完成",
                     &format!("已完成 {} 个附件上传", uploads_before - uploads_after),
                 );
             }
             if report.initial_pull.applied > 0 {
-                crate::shell::desktop::notify(app, "收到同步更新", "其他设备的更改已写入本地");
+                emit_notify(app, "info", "收到同步更新", "其他设备的更改已写入本地");
             }
             if report.outbound.conflicts > 0
                 || report.initial_pull.skipped_dirty > 0
@@ -171,8 +235,9 @@ pub async fn run_sync(app: &AppHandle) -> Result<SyncStatus, SerializableError> 
                     .as_ref()
                     .map_or(false, |pull| pull.skipped_dirty > 0)
             {
-                crate::shell::desktop::notify(
+                emit_notify(
                     app,
+                    "warning",
                     "发现同步冲突",
                     "本地修改与远端变更不一致，请在冲突中心处理",
                 );
@@ -277,6 +342,16 @@ fn sync_state_name(engine_state: SyncState, has_error: bool) -> &'static str {
 fn emit_status(app: &AppHandle, status: SyncStatus) -> Result<(), SerializableError> {
     app.emit("sync://status", status)
         .map_err(|error| ClientError::Storage(error.to_string()).to_serializable())
+}
+
+/// 向前端推送一条轻提示（右下角 toast，自动消失），替代系统原生桌面通知。
+/// kind 取 success / info / warning / error，前端据此选择图标与配色。
+fn emit_notify(app: &AppHandle, kind: &str, title: &str, body: &str) {
+    app.emit(
+        "app://notify",
+        serde_json::json!({ "kind": kind, "title": title, "body": body }),
+    )
+    .ok();
 }
 
 fn sync_error_text(error: &SyncError) -> String {

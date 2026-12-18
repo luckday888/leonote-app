@@ -5,7 +5,7 @@
 import { clear, el } from '../core/dom';
 import { openConfirm } from '../components/modal';
 import { toast } from '../components/toast';
-import { drawQRCode } from '../components/qr';
+import { createTotpPanel } from '../components/totp-panel';
 import { createAppShell, sharedUserMenuItems } from '../components/app-shell';
 import { createSettingsNav } from '../components/settings-nav';
 import { icon } from '../components/icons';
@@ -27,7 +27,7 @@ import {
   type AccountActionResult,
   type DeviceInfo,
 } from '../ipc/account';
-import { totpStatus, totpEnable, totpConfirm, totpDisable, type TotpStatus } from '../ipc/auth';
+import { totpStatus, type TotpStatus } from '../ipc/auth';
 import type { ClientError } from '../ipc/client';
 
 export interface AccountViewOptions {
@@ -322,7 +322,7 @@ export function renderAccount(
   const oldPassword = input('password', '输入当前密码');
   const newPassword = input('password', '至少 8 位');
   const repeatPassword = input('password', '再次输入新密码');
-  const changePassword = el('button', { class: 'btn btn-p', type: 'button' }, '修改密码');
+  const changePassword = el('button', { class: 'btn btn-p adm-field-wide-btn', type: 'button' }, '修改密码');
   changePassword.addEventListener('click', () => {
     if (!oldPassword.value || !newPassword.value) {
       errorBox.textContent = '请输入当前密码和新密码';
@@ -355,95 +355,14 @@ export function renderAccount(
   }
 
   function renderTotp(status: TotpStatus): void {
-    clear(totpGroup.body);
     totpGroup.badge.hidden = false;
     totpGroup.badge.textContent = status.enabled ? '已启用' : '未启用';
-    if (status.enabled) {
-      totpGroup.body.appendChild(el('p', { class: 'hint' },
-        `双重验证已启用，剩余 ${status.recovery_remaining} 个恢复码。`));
-      const password = input('password', '当前密码（二选一）');
-      const code = input('text', '或 6 位动态码');
-      const disable = el('button', { class: 'btn btn-d', type: 'button' }, '关闭双重验证');
-      disable.addEventListener('click', () => void run(disable, async () => {
-        await totpDisable({ password: password.value || undefined, totp_code: code.value.trim() || undefined });
-        toast('双重验证已关闭', 'success');
-        await loadTotp();
-      }));
-      totpGroup.body.append(
-        fieldRow('当前密码', password),
-        fieldRow('动态码', code),
-        fieldRow('', disable),
-      );
-      return;
-    }
-    if (status.configured) {
-      totpGroup.body.appendChild(el('p', { class: 'hint' }, '上次绑定尚未确认，可重新生成二维码。'));
-    }
-    totpGroup.body.appendChild(el('p', { class: 'hint' },
-      '启用后，登录时除密码外还需输入验证器生成的 6 位动态码，大幅提升账号安全性。'));
-    const begin = el('button', { class: 'btn btn-p', type: 'button' }, '设置双重验证');
-    begin.addEventListener('click', () => void run(begin, async () => {
-      const setup = await totpEnable();
-      renderTotpSetup(setup.secret, setup.otpauth_uri);
-    }));
-    totpGroup.body.appendChild(begin);
-  }
-
-  function renderTotpSetup(secret: string, otpauthUri: string): void {
-    clear(totpGroup.body);
-    const canvas = el('canvas', { class: 'totp-qr' });
-    const code = input('text', '输入验证器中的 6 位动态码');
-    code.inputMode = 'numeric';
-    code.maxLength = 6;
-    const confirm = el('button', { class: 'btn btn-p', type: 'button' }, '确认启用');
-    const copy = el('button', { class: 'btn', type: 'button' }, '复制密钥');
-    copy.addEventListener('click', () => void navigator.clipboard.writeText(secret)
-      .then(() => toast('密钥已复制', 'success'))
-      .catch(showError));
-    // 取消：退出二维码绑定流程，回到双重验证初始状态
-    const cancel = el('button', { class: 'btn', type: 'button' }, '取消');
-    cancel.addEventListener('click', () => { void loadTotp(); });
-    confirm.addEventListener('click', () => {
-      if (!/^\d{6}$/.test(code.value.trim())) {
-        errorBox.textContent = '请输入 6 位数字动态码';
-        return;
-      }
-      void run(confirm, async () => {
-        const result = await totpConfirm(code.value.trim());
-        renderRecoveryCodes(result.recovery_codes, result.relogin_required);
-      });
+    // 五态流程（未启用 / 绑定中 / 恢复码 / 已启用 / 关闭确认）统一由面板组件内联渲染。
+    createTotpPanel({
+      host: totpGroup.body,
+      onSessionInvalid: () => options.onSessionInvalid(false),
+      onError: showError,
     });
-    totpGroup.body.append(
-      el('p', { class: 'hint' }, '1. 使用验证器扫描二维码，或手动输入密钥'),
-      canvas,
-      (() => { const row = el('div', { class: 'totp-secret' }); row.append(el('code', {}, secret), copy); return row; })(),
-      el('p', { class: 'hint' }, '2. 输入动态码完成绑定'),
-      fieldRow('动态码', inline(code, confirm, cancel)),
-    );
-    try {
-      drawQRCode(canvas, otpauthUri);
-    } catch (error) {
-      showError(error);
-    }
-  }
-
-  function renderRecoveryCodes(codes: string[], reloginRequired: boolean): void {
-    clear(totpGroup.body);
-    const warning = el('p', { class: 'danger-notice' },
-      '恢复码只显示这一次。每个恢复码只能使用一次，请立即保存。');
-    const grid = el('div', { class: 'totp-recovery-grid' });
-    for (const code of codes) grid.appendChild(el('code', {}, code));
-    const copy = el('button', { class: 'btn', type: 'button' }, '复制全部恢复码');
-    copy.addEventListener('click', () => void navigator.clipboard.writeText(codes.join('\n'))
-      .then(() => toast('恢复码已复制', 'success'))
-      .catch(showError));
-    const done = el('button', { class: 'btn btn-p', type: 'button' },
-      reloginRequired ? '保存完成，重新登录' : '保存完成');
-    done.addEventListener('click', () => {
-      if (reloginRequired) options.onSessionInvalid(false);
-      else void loadTotp();
-    });
-    totpGroup.body.append(warning, grid, copy, done);
   }
 
   async function loadDevices(): Promise<void> {
